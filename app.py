@@ -61,17 +61,53 @@ with st.sidebar:
         for role, m in (("LLM", SETTINGS.llm_model), ("Embeddings", SETTINGS.embed_model)):
             st.caption(f"{role}: `{m}` {'✅' if m in models else '⚠️ not pulled'}")
     if SETTINGS.demo_mode:
-        st.info("Demo mode: showing results precomputed locally with Ollama.")
+        st.info("Demo mode: replaying a patrol precomputed locally with Ollama "
+                "(see data/precomputed/manifest.json). The agent chat uses the rule-based fallback "
+                "unless an Ollama server is reachable.")
+        speed = st.slider("Stream delay (s/frame)", 0.0, 1.0, 0.15, 0.05)
+        replay_clicked = st.button("▶ Replay patrol", type="primary", width="stretch")
+        run_clicked = False
+    else:
+        found = scenarios()
+        choice = st.selectbox("Scenario", list(found), index=list(found).index("scenario_day")
+                              if "scenario_day" in found else 0)
+        perception = st.radio("Perception", ["Auto", "LLM", "Rules"], horizontal=True,
+                              help="Auto uses the local LLM when Ollama is up, otherwise the rule-based parser.")
+        speed = st.slider("Stream delay (s/frame)", 0.0, 1.0, 0.15, 0.05)
+        run_clicked = st.button("▶ Run simulation", type="primary", width="stretch")
+        replay_clicked = False
 
-    found = scenarios()
-    choice = st.selectbox("Scenario", list(found), index=list(found).index("scenario_day")
-                          if "scenario_day" in found else 0)
-    perception = st.radio("Perception", ["Auto", "LLM", "Rules"], horizontal=True,
-                          help="Auto uses the local LLM when Ollama is up, otherwise the rule-based parser.",
-                          disabled=SETTINGS.demo_mode)
-    speed = st.slider("Stream delay (s/frame)", 0.0, 1.0, 0.15, 0.05)
-    run_clicked = st.button("▶ Run simulation", type="primary", width="stretch",
-                            disabled=SETTINGS.demo_mode)
+
+def stream_panel(title: str):
+    st.subheader(title)
+    progress = st.progress(0.0)
+    c1, c2 = st.columns([1, 1])
+    return progress, c1.empty(), c1.container(height=260), c2.container(height=320)
+
+
+# ---------------------------------------------------------------- replay (demo mode)
+if replay_clicked:
+    ridx = get_index(str(db_path()), st.session_state.run_id)
+    frames_all = ridx.all_frames()
+    logs_by, alerts_by = {}, {}
+    for e in ridx.logs():
+        logs_by.setdefault(e["frame_id"], []).append(e)
+    for a in ridx.alerts():
+        alerts_by.setdefault(a["frame_id"], []).append(a)
+    progress, frame_box, log_box, alert_box = stream_panel(
+        f"Replaying {ridx.get_meta('scenario', 'patrol')} — {len(frames_all)} frames "
+        f"(perception: {ridx.get_meta('parser', '?')})")
+    for i, f in enumerate(frames_all, start=1):
+        progress.progress(i / len(frames_all), text=f"frame {f['frame_id']} · {f['clock'][:5]} · {f['zone']}")
+        batt = f"{f['battery_pct']:.0f}%" if f["battery_pct"] is not None else "— (telemetry gap)"
+        frame_box.markdown(f"**{f['clock']}** · `{f['zone']}` · 🔋 {batt}  \n_{f['description']}_")
+        for e in logs_by.get(f["frame_id"], []):
+            log_box.text(f"[LOG]   {e['clock']}  {e['message']}")
+        for a in alerts_by.get(f["frame_id"], []):
+            alert_box.error(f"**{a['clock']} {a['severity']}** — {a['message']}  \n→ {a['action']}")
+        if speed:
+            time.sleep(speed)
+    st.divider()
 
 # ---------------------------------------------------------------- live run
 if run_clicked:
@@ -82,13 +118,8 @@ if run_clicked:
     get_index.clear()
     scenario = load_scenario(found[choice])
     pipe = Pipeline(db_path=db_path(), use_llm=use_llm)
-    st.subheader(f"Streaming {scenario.name} — {len(scenario.frames)} frames "
-                 f"(perception: {pipe.parser.name})")
-    progress = st.progress(0.0)
-    c1, c2 = st.columns([1, 1])
-    frame_box = c1.empty()
-    alert_box = c2.container(height=320)
-    log_box = c1.container(height=260)
+    progress, frame_box, log_box, alert_box = stream_panel(
+        f"Streaming {scenario.name} — {len(scenario.frames)} frames (perception: {pipe.parser.name})")
     n = len(scenario.frames)
     for i, pf in enumerate(pipe.iter_run(scenario), start=1):
         progress.progress(i / n, text=f"frame {pf.frame.frame_id} · {pf.frame.timestamp:%H:%M} · {pf.frame.zone}")

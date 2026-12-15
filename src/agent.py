@@ -322,7 +322,11 @@ def summarize_patrol(index: FrameIndex, use_llm: Optional[bool] = None) -> str:
         start = datetime.fromisoformat(stats["start"]).strftime("%H:%M")
         end = datetime.fromisoformat(stats["end"]).strftime("%H:%M")
         facts = [f"Patrol from {start} to {end}, {stats['frames']} frames."]
-        facts += [f"{a['clock']} {a['severity']} alert: {a['message']}" for a in stats["alerts"]]
+        highs = [a for a in stats["alerts"] if a["severity"] == "HIGH"]
+        if highs:
+            facts.append(f"HIGH alerts ({len(highs)}): " + " | ".join(f"{a['clock']} {a['message']}" for a in highs))
+        facts += [f"{a['clock']} {a['severity']} alert: {a['message']}" for a in stats["alerts"]
+                  if a["severity"] != "HIGH"]
         tracked = []
         for e in stats["entities"]:
             extra = [x for x in ("known" if e["known"] else "",
@@ -331,15 +335,17 @@ def summarize_patrol(index: FrameIndex, use_llm: Optional[bool] = None) -> str:
         facts.append("Tracked: " + "; ".join(tracked))
         msg = llm.chat([
             {"role": "system", "content": "Write ONE sentence (max 45 words) summarising this drone security "
-                                          "patrol for the property owner. Lead with the most serious alerts and "
-                                          "their exact times. Use only the facts given; do not combine facts "
+                                          "patrol for the property owner. Mention EVERY HIGH alert with its exact "
+                                          "time, in time order. Use only the facts given; do not combine facts "
                                           "or change any time."},
             {"role": "user", "content": "\n".join(facts)}], temperature=0.1)
         text = (msg.get("content") or "").strip().strip('"')
         allowed = {start, end} | {a["clock"] for a in stats["alerts"]}
         cited = set(re.findall(r"\b\d{1,2}:\d{2}\b", text))
-        if not text or not cited <= allowed:
-            log.info("LLM summary cited times %s not in the data; using template", cited - allowed)
+        high = {a["clock"] for a in stats["alerts"] if a["severity"] == "HIGH"}
+        if not text or not cited <= allowed or not high <= cited:
+            log.info("LLM summary rejected (cited %s, allowed %s, HIGH %s); using template",
+                     cited, allowed, high)
             return fallback
         return text
     except Exception as exc:

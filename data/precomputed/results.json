@@ -1,0 +1,783 @@
+{
+ "summary": "At 00:01, a person in a dark hoodie was loitering at the main gate; at 01:30, they were in a restricted area after hours; and at 01:35, they were climbing the south fence.",
+ "stats": {
+  "frames": 42,
+  "start": "2026-12-14T06:00:00",
+  "end": "2026-12-15T05:30:00",
+  "objects_by_type": {
+   "animal": 3,
+   "package": 1,
+   "person": 5,
+   "vehicle": 3
+  },
+  "entities": [
+   {
+    "entity_id": "animal-1",
+    "name": "Cat",
+    "type": "animal",
+    "label": "cat",
+    "known": 0,
+    "visit_count": 1
+   },
+   {
+    "entity_id": "vehicle-1",
+    "name": "Gray Toyota Camry",
+    "type": "vehicle",
+    "label": "car",
+    "known": 1,
+    "visit_count": 2
+   },
+   {
+    "entity_id": "person-1",
+    "name": "Courier in brown uniform",
+    "type": "person",
+    "label": "courier",
+    "known": 0,
+    "visit_count": 1
+   },
+   {
+    "entity_id": "package-1",
+    "name": "Package",
+    "type": "package",
+    "label": "package",
+    "known": 0,
+    "visit_count": 1
+   },
+   {
+    "entity_id": "person-2",
+    "name": "Worker in orange vest",
+    "type": "person",
+    "label": "worker",
+    "known": 0,
+    "visit_count": 1
+   },
+   {
+    "entity_id": "vehicle-2",
+    "name": "White Mercedes Sprinter van",
+    "type": "vehicle",
+    "label": "van",
+    "known": 0,
+    "visit_count": 2
+   },
+   {
+    "entity_id": "person-3",
+    "name": "Man in gray jacket",
+    "type": "person",
+    "label": "man",
+    "known": 0,
+    "visit_count": 1
+   },
+   {
+    "entity_id": "vehicle-3",
+    "name": "Blue Ford F150",
+    "type": "vehicle",
+    "label": "truck",
+    "known": 1,
+    "visit_count": 2
+   },
+   {
+    "entity_id": "animal-2",
+    "name": "Dog",
+    "type": "animal",
+    "label": "dog",
+    "known": 0,
+    "visit_count": 2
+   },
+   {
+    "entity_id": "person-4",
+    "name": "Person in red jacket",
+    "type": "person",
+    "label": "person",
+    "known": 0,
+    "visit_count": 1
+   },
+   {
+    "entity_id": "animal-3",
+    "name": "Fox",
+    "type": "animal",
+    "label": "fox",
+    "known": 0,
+    "visit_count": 1
+   },
+   {
+    "entity_id": "person-5",
+    "name": "Person in dark hoodie",
+    "type": "person",
+    "label": "person",
+    "known": 0,
+    "visit_count": 2
+   }
+  ],
+  "alerts_by_severity": {
+   "HIGH": 3,
+   "MEDIUM": 2
+  },
+  "alerts": [
+   {
+    "clock": "15:50",
+    "severity": "MEDIUM",
+    "message": "Unknown White Mercedes Sprinter van back on property (visit #2 today)."
+   },
+   {
+    "clock": "00:01",
+    "severity": "HIGH",
+    "message": "Person in dark hoodie loitering at main gate (6 min)."
+   },
+   {
+    "clock": "01:30",
+    "severity": "HIGH",
+    "message": "Person in dark hoodie in restricted zone (tool shed) after hours."
+   },
+   {
+    "clock": "01:35",
+    "severity": "HIGH",
+    "message": "Person in dark hoodie climbing at south fence."
+   },
+   {
+    "clock": "03:15",
+    "severity": "MEDIUM",
+    "message": "Drone battery at 18% during patrol."
+   }
+  ],
+  "telemetry_gaps": 1,
+  "min_battery": 16.0
+ },
+ "alerts": [
+  {
+   "alert_id": "A0001",
+   "rule_id": "repeat_unknown_vehicle",
+   "frame_id": 19,
+   "ts": "2026-12-14T15:50:00",
+   "clock": "15:50",
+   "severity": "MEDIUM",
+   "message": "Unknown White Mercedes Sprinter van back on property (visit #2 today).",
+   "action": "Flag plate for review",
+   "entity_id": "vehicle-2",
+   "zone": "main_gate"
+  },
+  {
+   "alert_id": "A0002",
+   "rule_id": "night_loitering",
+   "frame_id": 33,
+   "ts": "2026-12-15T00:01:00",
+   "clock": "00:01",
+   "severity": "HIGH",
+   "message": "Person in dark hoodie loitering at main gate (6 min).",
+   "action": "Dispatch security and trigger floodlight",
+   "entity_id": "person-5",
+   "zone": "main_gate"
+  },
+  {
+   "alert_id": "A0003",
+   "rule_id": "restricted_zone_entry",
+   "frame_id": 35,
+   "ts": "2026-12-15T01:30:00",
+   "clock": "01:30",
+   "severity": "HIGH",
+   "message": "Person in dark hoodie in restricted zone (tool shed) after hours.",
+   "action": "Notify owner immediately",
+   "entity_id": "person-5",
+   "zone": "tool_shed"
+  },
+  {
+   "alert_id": "A0004",
+   "rule_id": "perimeter_climb",
+   "frame_id": 37,
+   "ts": "2026-12-15T01:35:00",
+   "clock": "01:35",
+   "severity": "HIGH",
+   "message": "Person in dark hoodie climbing at south fence.",
+   "action": "Dispatch security and sound siren",
+   "entity_id": "person-5",
+   "zone": "fence_south"
+  },
+  {
+   "alert_id": "A0005",
+   "rule_id": "low_battery",
+   "frame_id": 39,
+   "ts": "2026-12-15T03:15:00",
+   "clock": "03:15",
+   "severity": "MEDIUM",
+   "message": "Drone battery at 18% during patrol.",
+   "action": "Return drone to dock",
+   "entity_id": null,
+   "zone": "fence_south"
+  }
+ ],
+ "logs": [
+  {
+   "frame_id": 3,
+   "ts": "2026-12-14T06:45:00",
+   "clock": "06:45",
+   "message": "Cat moving around backyard.",
+   "entity_id": "animal-1"
+  },
+  {
+   "frame_id": 4,
+   "ts": "2026-12-14T07:30:00",
+   "clock": "07:30",
+   "message": "Gray Toyota Camry left the driveway.",
+   "entity_id": "vehicle-1"
+  },
+  {
+   "frame_id": 5,
+   "ts": "2026-12-14T08:10:00",
+   "clock": "08:10",
+   "message": "Courier in brown uniform making a delivery at porch.",
+   "entity_id": "person-1"
+  },
+  {
+   "frame_id": 5,
+   "ts": "2026-12-14T08:10:00",
+   "clock": "08:10",
+   "message": "Package left at porch.",
+   "entity_id": "package-1"
+  },
+  {
+   "frame_id": 8,
+   "ts": "2026-12-14T10:15:00",
+   "clock": "10:15",
+   "message": "Worker in orange vest spotted at tool shed.",
+   "entity_id": "person-2"
+  },
+  {
+   "frame_id": 9,
+   "ts": "2026-12-14T10:40:00",
+   "clock": "10:40",
+   "message": "Worker in orange vest left the tool shed.",
+   "entity_id": "person-2"
+  },
+  {
+   "frame_id": 10,
+   "ts": "2026-12-14T11:10:00",
+   "clock": "11:10",
+   "message": "White Mercedes Sprinter van entered via main gate.",
+   "entity_id": "vehicle-2"
+  },
+  {
+   "frame_id": 11,
+   "ts": "2026-12-14T11:14:00",
+   "clock": "11:14",
+   "message": "White Mercedes Sprinter van parked at driveway.",
+   "entity_id": "vehicle-2"
+  },
+  {
+   "frame_id": 11,
+   "ts": "2026-12-14T11:14:00",
+   "clock": "11:14",
+   "message": "Man in gray jacket moving around driveway.",
+   "entity_id": "person-3"
+  },
+  {
+   "frame_id": 12,
+   "ts": "2026-12-14T11:25:00",
+   "clock": "11:25",
+   "message": "White Mercedes Sprinter van left via main gate.",
+   "entity_id": "vehicle-2"
+  },
+  {
+   "frame_id": 13,
+   "ts": "2026-12-14T12:00:00",
+   "clock": "12:00",
+   "message": "Blue Ford F150 parked at garage.",
+   "entity_id": "vehicle-3"
+  },
+  {
+   "frame_id": 14,
+   "ts": "2026-12-14T12:25:00",
+   "clock": "12:25",
+   "message": "Blue Ford F150 left the garage.",
+   "entity_id": "vehicle-3"
+  },
+  {
+   "frame_id": 15,
+   "ts": "2026-12-14T12:27:00",
+   "clock": "12:27",
+   "message": "Blue Ford F150 left via main gate.",
+   "entity_id": "vehicle-3"
+  },
+  {
+   "frame_id": 16,
+   "ts": "2026-12-14T12:40:00",
+   "clock": "12:40",
+   "message": "Dog running at backyard.",
+   "entity_id": "animal-2"
+  },
+  {
+   "frame_id": 17,
+   "ts": "2026-12-14T14:32:00",
+   "clock": "14:32",
+   "message": "Blue Ford F150 entered via main gate (visit #2 today).",
+   "entity_id": "vehicle-3"
+  },
+  {
+   "frame_id": 18,
+   "ts": "2026-12-14T14:35:00",
+   "clock": "14:35",
+   "message": "Blue Ford F150 parked at garage.",
+   "entity_id": "vehicle-3"
+  },
+  {
+   "frame_id": 19,
+   "ts": "2026-12-14T15:50:00",
+   "clock": "15:50",
+   "message": "White Mercedes Sprinter van entered via main gate (visit #2 today).",
+   "entity_id": "vehicle-2"
+  },
+  {
+   "frame_id": 20,
+   "ts": "2026-12-14T15:53:00",
+   "clock": "15:53",
+   "message": "White Mercedes Sprinter van parked at driveway.",
+   "entity_id": "vehicle-2"
+  },
+  {
+   "frame_id": 21,
+   "ts": "2026-12-14T16:20:00",
+   "clock": "16:20",
+   "message": "White Mercedes Sprinter van left via main gate.",
+   "entity_id": "vehicle-2"
+  },
+  {
+   "frame_id": 22,
+   "ts": "2026-12-14T17:30:00",
+   "clock": "17:30",
+   "message": "Person in red jacket moving around front yard.",
+   "entity_id": "person-4"
+  },
+  {
+   "frame_id": 22,
+   "ts": "2026-12-14T17:30:00",
+   "clock": "17:30",
+   "message": "Dog moving around front yard (visit #2 today).",
+   "entity_id": "animal-2"
+  },
+  {
+   "frame_id": 23,
+   "ts": "2026-12-14T17:36:00",
+   "clock": "17:36",
+   "message": "Person in red jacket standing at main gate.",
+   "entity_id": "person-4"
+  },
+  {
+   "frame_id": 25,
+   "ts": "2026-12-14T18:45:00",
+   "clock": "18:45",
+   "message": "Gray Toyota Camry arrived at driveway (visit #2 today).",
+   "entity_id": "vehicle-1"
+  },
+  {
+   "frame_id": 26,
+   "ts": "2026-12-14T18:47:00",
+   "clock": "18:47",
+   "message": "Gray Toyota Camry parked at garage.",
+   "entity_id": "vehicle-1"
+  },
+  {
+   "frame_id": 27,
+   "ts": "2026-12-14T20:30:00",
+   "clock": "20:30",
+   "message": "Fox moving around north fence.",
+   "entity_id": "animal-3"
+  },
+  {
+   "frame_id": 30,
+   "ts": "2026-12-14T23:55:00",
+   "clock": "23:55",
+   "message": "Person in dark hoodie standing at main gate.",
+   "entity_id": "person-5"
+  },
+  {
+   "frame_id": 31,
+   "ts": "2026-12-14T23:57:00",
+   "clock": "23:57",
+   "message": "Person in dark hoodie inspecting main gate.",
+   "entity_id": "person-5"
+  },
+  {
+   "frame_id": 32,
+   "ts": "2026-12-14T23:59:00",
+   "clock": "23:59",
+   "message": "Person in dark hoodie loitering at main gate.",
+   "entity_id": "person-5"
+  },
+  {
+   "frame_id": 34,
+   "ts": "2026-12-15T00:04:00",
+   "clock": "00:04",
+   "message": "Person in dark hoodie left via main gate.",
+   "entity_id": "person-5"
+  },
+  {
+   "frame_id": 35,
+   "ts": "2026-12-15T01:30:00",
+   "clock": "01:30",
+   "message": "Person in dark hoodie spotted at tool shed (visit #2 today).",
+   "entity_id": "person-5"
+  },
+  {
+   "frame_id": 36,
+   "ts": "2026-12-15T01:33:00",
+   "clock": "01:33",
+   "message": "Person in dark hoodie running at tool shed.",
+   "entity_id": "person-5"
+  },
+  {
+   "frame_id": 37,
+   "ts": "2026-12-15T01:35:00",
+   "clock": "01:35",
+   "message": "Person in dark hoodie climbing at south fence.",
+   "entity_id": "person-5"
+  }
+ ],
+ "entities": [
+  {
+   "entity_id": "animal-1",
+   "type": "animal",
+   "label": "cat",
+   "name": "Cat",
+   "known": 0,
+   "first_seen": "2026-12-14T06:45:00",
+   "last_seen": "2026-12-14T06:45:00",
+   "visit_count": 1,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T06:45:00",
+     "end": "2026-12-14T06:45:00",
+     "zones": [
+      "backyard"
+     ]
+    }
+   ],
+   "frame_ids": [
+    3
+   ]
+  },
+  {
+   "entity_id": "vehicle-1",
+   "type": "vehicle",
+   "label": "car",
+   "name": "Gray Toyota Camry",
+   "known": 1,
+   "first_seen": "2026-12-14T07:30:00",
+   "last_seen": "2026-12-14T18:47:00",
+   "visit_count": 2,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T07:30:00",
+     "end": "2026-12-14T07:30:00",
+     "zones": [
+      "driveway"
+     ]
+    },
+    {
+     "number": 2,
+     "start": "2026-12-14T18:45:00",
+     "end": "2026-12-14T18:47:00",
+     "zones": [
+      "driveway",
+      "garage"
+     ]
+    }
+   ],
+   "frame_ids": [
+    4,
+    25,
+    26
+   ]
+  },
+  {
+   "entity_id": "person-1",
+   "type": "person",
+   "label": "courier",
+   "name": "Courier in brown uniform",
+   "known": 0,
+   "first_seen": "2026-12-14T08:10:00",
+   "last_seen": "2026-12-14T08:10:00",
+   "visit_count": 1,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T08:10:00",
+     "end": "2026-12-14T08:10:00",
+     "zones": [
+      "porch"
+     ]
+    }
+   ],
+   "frame_ids": [
+    5
+   ]
+  },
+  {
+   "entity_id": "package-1",
+   "type": "package",
+   "label": "package",
+   "name": "Package",
+   "known": 0,
+   "first_seen": "2026-12-14T08:10:00",
+   "last_seen": "2026-12-14T08:12:00",
+   "visit_count": 1,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T08:10:00",
+     "end": "2026-12-14T08:12:00",
+     "zones": [
+      "porch"
+     ]
+    }
+   ],
+   "frame_ids": [
+    5,
+    6
+   ]
+  },
+  {
+   "entity_id": "person-2",
+   "type": "person",
+   "label": "worker",
+   "name": "Worker in orange vest",
+   "known": 0,
+   "first_seen": "2026-12-14T10:15:00",
+   "last_seen": "2026-12-14T10:40:00",
+   "visit_count": 1,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T10:15:00",
+     "end": "2026-12-14T10:40:00",
+     "zones": [
+      "tool_shed"
+     ]
+    }
+   ],
+   "frame_ids": [
+    8,
+    9
+   ]
+  },
+  {
+   "entity_id": "vehicle-2",
+   "type": "vehicle",
+   "label": "van",
+   "name": "White Mercedes Sprinter van",
+   "known": 0,
+   "first_seen": "2026-12-14T11:10:00",
+   "last_seen": "2026-12-14T16:20:00",
+   "visit_count": 2,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T11:10:00",
+     "end": "2026-12-14T11:25:00",
+     "zones": [
+      "main_gate",
+      "driveway",
+      "main_gate"
+     ]
+    },
+    {
+     "number": 2,
+     "start": "2026-12-14T15:50:00",
+     "end": "2026-12-14T16:20:00",
+     "zones": [
+      "main_gate",
+      "driveway",
+      "main_gate"
+     ]
+    }
+   ],
+   "frame_ids": [
+    10,
+    11,
+    12,
+    19,
+    20,
+    21
+   ]
+  },
+  {
+   "entity_id": "person-3",
+   "type": "person",
+   "label": "man",
+   "name": "Man in gray jacket",
+   "known": 0,
+   "first_seen": "2026-12-14T11:14:00",
+   "last_seen": "2026-12-14T11:14:00",
+   "visit_count": 1,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T11:14:00",
+     "end": "2026-12-14T11:14:00",
+     "zones": [
+      "driveway"
+     ]
+    }
+   ],
+   "frame_ids": [
+    11
+   ]
+  },
+  {
+   "entity_id": "vehicle-3",
+   "type": "vehicle",
+   "label": "truck",
+   "name": "Blue Ford F150",
+   "known": 1,
+   "first_seen": "2026-12-14T12:00:00",
+   "last_seen": "2026-12-14T14:35:00",
+   "visit_count": 2,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T12:00:00",
+     "end": "2026-12-14T12:27:00",
+     "zones": [
+      "garage",
+      "main_gate"
+     ]
+    },
+    {
+     "number": 2,
+     "start": "2026-12-14T14:32:00",
+     "end": "2026-12-14T14:35:00",
+     "zones": [
+      "main_gate",
+      "garage"
+     ]
+    }
+   ],
+   "frame_ids": [
+    13,
+    14,
+    15,
+    17,
+    18
+   ]
+  },
+  {
+   "entity_id": "animal-2",
+   "type": "animal",
+   "label": "dog",
+   "name": "Dog",
+   "known": 0,
+   "first_seen": "2026-12-14T12:40:00",
+   "last_seen": "2026-12-14T17:30:00",
+   "visit_count": 2,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T12:40:00",
+     "end": "2026-12-14T12:40:00",
+     "zones": [
+      "backyard"
+     ]
+    },
+    {
+     "number": 2,
+     "start": "2026-12-14T17:30:00",
+     "end": "2026-12-14T17:30:00",
+     "zones": [
+      "front_yard"
+     ]
+    }
+   ],
+   "frame_ids": [
+    16,
+    22
+   ]
+  },
+  {
+   "entity_id": "person-4",
+   "type": "person",
+   "label": "person",
+   "name": "Person in red jacket",
+   "known": 0,
+   "first_seen": "2026-12-14T17:30:00",
+   "last_seen": "2026-12-14T17:44:00",
+   "visit_count": 1,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T17:30:00",
+     "end": "2026-12-14T17:44:00",
+     "zones": [
+      "front_yard",
+      "main_gate"
+     ]
+    }
+   ],
+   "frame_ids": [
+    22,
+    23,
+    24
+   ]
+  },
+  {
+   "entity_id": "animal-3",
+   "type": "animal",
+   "label": "fox",
+   "name": "Fox",
+   "known": 0,
+   "first_seen": "2026-12-14T20:30:00",
+   "last_seen": "2026-12-14T20:30:00",
+   "visit_count": 1,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T20:30:00",
+     "end": "2026-12-14T20:30:00",
+     "zones": [
+      "fence_north"
+     ]
+    }
+   ],
+   "frame_ids": [
+    27
+   ]
+  },
+  {
+   "entity_id": "person-5",
+   "type": "person",
+   "label": "person",
+   "name": "Person in dark hoodie",
+   "known": 0,
+   "first_seen": "2026-12-14T23:55:00",
+   "last_seen": "2026-12-15T01:35:00",
+   "visit_count": 2,
+   "visits": [
+    {
+     "number": 1,
+     "start": "2026-12-14T23:55:00",
+     "end": "2026-12-15T00:04:00",
+     "zones": [
+      "main_gate"
+     ]
+    },
+    {
+     "number": 2,
+     "start": "2026-12-15T01:30:00",
+     "end": "2026-12-15T01:35:00",
+     "zones": [
+      "tool_shed",
+      "fence_south"
+     ]
+    }
+   ],
+   "frame_ids": [
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37
+   ]
+  }
+ ]
+}
