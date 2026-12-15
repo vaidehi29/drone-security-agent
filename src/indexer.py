@@ -311,6 +311,9 @@ class FrameIndex:
                 where.append("f.zone = ?")
                 params.append(z)
         if time_from or time_to:
+            if time_from and not time_to:
+                # "after 22:00" on an overnight patrol runs to the end of the patrol, past midnight
+                time_to = self._patrol_end_clock(time_from)
             clause, p = _clock_window(time_from or "00:00", time_to or "23:59")
             where.append(clause)
             params += p
@@ -321,6 +324,15 @@ class FrameIndex:
         if limit:
             sql += f" LIMIT {int(limit)}"
         return self._attach_objects(self.conn.execute(sql, params).fetchall())
+
+    def _patrol_end_clock(self, time_from: str) -> str:
+        row = self.conn.execute("SELECT min(ts), max(ts) FROM frames").fetchone()
+        if not row[0]:
+            return "23:59"
+        start, end = datetime.fromisoformat(row[0]), datetime.fromisoformat(row[1])
+        if end.date() > start.date() and _norm_clock(time_from) > f"{start:%H:%M:%S}":
+            return f"{end:%H:%M}"
+        return "23:59"
 
     # convenience wrappers used by the CLI / tests
     def by_object(self, term: str) -> list[dict]:
@@ -336,13 +348,19 @@ class FrameIndex:
         col = self._get_collection()
         if col is not None and col.count() > 0:
             try:
-                res = col.query(query_embeddings=llm.embed([text]), n_results=min(k, col.count()))
-                ids = [int(i) for i in res["ids"][0]]
-                dists = res["distances"][0]
-                rows = self._frames_by_ids(ids)
-                for r, dist in zip(rows, dists):
-                    r["score"] = round(1 - dist, 3)
-                return rows
+                # hybrid: embedding similarity + lexical score, then re-rank
+                res = col.query(query_embeddings=llm.embed([text]), n_results=min(k * 4, col.count()))
+                vec = {int(i): 1 - d for i, d in zip(res["ids"][0], res["distances"][0])}
+                lex = {r["frame_id"]: r["score"] for r in self._lexical(text, k * 4)}
+                threat = any(t in _THREAT_WORDS for t in _tokens(text))
+                rows = self._frames_by_ids(sorted(set(vec) | set(lex)))
+                for r in rows:
+                    score = 0.6 * vec.get(r["frame_id"], 0) + 0.4 * lex.get(r["frame_id"], 0)
+                    if threat and r["activity"] == "clear":
+                        score *= 0.3
+                    r["score"] = round(score, 3)
+                rows.sort(key=lambda r: -r["score"])
+                return rows[:k]
             except Exception as exc:
                 log.warning("Chroma query failed (%s); using lexical search", exc)
         return self._lexical(text, k)
@@ -440,7 +458,7 @@ class FrameIndex:
             "start": first_last[0], "end": first_last[1],
             "objects_by_type": dict(c.execute("SELECT type, count(DISTINCT entity_id) FROM objects GROUP BY type").fetchall()),
             "entities": [dict(r) for r in c.execute(
-                "SELECT entity_id, name, type, known, visit_count FROM entities ORDER BY first_seen")],
+                "SELECT entity_id, name, type, label, known, visit_count FROM entities ORDER BY first_seen")],
             "alerts_by_severity": dict(c.execute("SELECT severity, count(*) FROM alerts GROUP BY severity").fetchall()),
             "alerts": [dict(r) for r in c.execute("SELECT clock, severity, message FROM alerts ORDER BY ts")],
             "telemetry_gaps": c.execute("SELECT count(*) FROM frames WHERE battery_pct IS NULL").fetchone()[0],
@@ -518,7 +536,7 @@ class FrameIndex:
         if zone:
             parts.append(f"zone={zone}")
         if time_from or time_to:
-            parts.append(f"time={time_from or '00:00'}–{time_to or '23:59'}")
+            parts.append(f"time={time_from or '00:00'}–{time_to or self._patrol_end_clock(time_from or '00:00')}")
         return {"kind": "frames", "explain": ", ".join(parts), "rows": rows}
 
 

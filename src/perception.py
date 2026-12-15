@@ -200,66 +200,143 @@ _LLM_SCHEMA = {
 }
 
 _SYSTEM = """You convert one drone security-camera frame description into JSON.
-List every person, vehicle, animal or package mentioned (nothing else).
-- type: person | vehicle | animal | package | other
-- label: short class, e.g. truck, car, van, suv, man, woman, worker, dog, package
-- color: single lowercase word or null (use "gray", not "grey")
+List every person, vehicle, animal or package mentioned. Places (gate, garage, fence,
+shed, door, driveway, porch, yard) are NOT objects. Never invent details: only use
+words that appear in the description.
+- type: person | vehicle | animal | package
+- label: short class, e.g. truck, car, van, person, worker, courier, dog, package
+  (use "person" unless the text says man/woman/worker/etc.)
+- color: single lowercase word from the text, or null
 - make / model: vehicle make and model if stated (e.g. Ford / F150), else null
 - activity: ONE of entering, leaving, parked, moving, standing, loitering, climbing,
   delivering, inspecting, tampering, running, left, or null
-- attributes: clothing or notable items, lowercase single words (hoodie, backpack)
-If the frame shows no objects, return {"objects": []}."""
+- attributes: clothing or carried items from the text, single lowercase words
+
+Example: "Blue Ford F150 parked near garage door while a person in dark hoodie walks by"
+-> {"objects": [{"type": "vehicle", "label": "truck", "color": "blue", "make": "Ford",
+   "model": "F150", "activity": "parked", "attributes": []},
+  {"type": "person", "label": "person", "color": "dark", "make": null, "model": null,
+   "activity": "moving", "attributes": ["hoodie"]}]}
+If nothing is mentioned, return {"objects": []}."""
+
+ALLOWED_ACTIVITIES = {"entering", "leaving", "parked", "moving", "standing", "loitering", "climbing",
+                      "delivering", "inspecting", "tampering", "running", "left"}
+PLACE_WORDS = {"gate", "garage", "fence", "shed", "door", "porch", "driveway", "yard", "lawn",
+               "backyard", "house", "road", "path", "dock", "area", "property", "line", "tool",
+               "main", "south", "north", "front", "street", "window", "wall", "drone"}
+_LABEL_TO_TYPE = {**{l: "vehicle" for l in VEHICLE_WORDS.values()},
+                  **{l: "person" for l in PERSON_WORDS.values()},
+                  **{l: "animal" for l in ANIMAL_WORDS.values()}, "package": "package"}
 
 
 class LLMParser:
+    """LLM proposes objects; each one is then *grounded* against the description text.
+
+    Small local models (3B) hallucinate details: genders, colours, places-as-objects.
+    So an LLM object is kept only if its label is in the text and isn't a place, and
+    each attribute (colour, make, model, clothing) is kept only if that word is in the
+    text. The rule parser's reading is then merged in to fill anything the LLM missed.
+    """
     name = "llm"
 
     def __init__(self, fallback: Optional[RuleParser] = None):
         self.fallback = fallback or RuleParser()
         self._cache: dict[str, list[dict]] = {}
 
+    def _ask(self, description: str) -> list[dict]:
+        key = description.strip().lower()
+        if key not in self._cache:
+            msg = llm.chat([{"role": "system", "content": _SYSTEM},
+                            {"role": "user", "content": description}], fmt=_LLM_SCHEMA)
+            objs = json.loads(msg["content"]).get("objects", [])
+            self._cache[key] = [o for o in objs if isinstance(o, dict)]
+        return self._cache[key]
+
     def parse(self, frame: Frame) -> Detection:
-        key = frame.description.strip().lower()
+        rule_det = self.fallback.parse(frame)
         try:
-            if key not in self._cache:
-                msg = llm.chat([{"role": "system", "content": _SYSTEM},
-                                {"role": "user", "content": frame.description}], fmt=_LLM_SCHEMA)
-                self._cache[key] = json.loads(msg["content"]).get("objects", [])
-            objects = [self._to_object(o, frame.zone) for o in self._cache[key]]
-            if not objects and detect_activity(frame.description) != "clear":
-                # The LLM saw nothing but the text has nouns we know: trust the rules.
-                rule_det = self.fallback.parse(frame)
-                if rule_det.objects:
-                    return rule_det
-            return Detection(frame_id=frame.frame_id, objects=objects,
-                             activity=_primary_activity(objects), source="llm")
-        except (ValidationError, ValueError, KeyError, TypeError) as exc:
+            raw = self._ask(frame.description)
+        except Exception as exc:  # bad JSON, connection errors, ...
             log.warning("LLM parse failed for frame %s (%s); using rules", frame.frame_id, exc)
-        except Exception as exc:  # connection errors etc.
-            log.warning("LLM unavailable for frame %s (%s); using rules", frame.frame_id, exc)
-        return self.fallback.parse(frame)
+            return rule_det
+        words = set(_TOKEN.findall(frame.description.lower().replace("f-150", "f150")))
+        words |= {COLOR_NORM.get(w, w) for w in words}
+        proposed = [o for o in (self._ground(r, frame.zone, words) for r in raw) if o is not None]
+        objects = self._merge(proposed, rule_det.objects)
+        return Detection(frame_id=frame.frame_id, objects=objects,
+                         activity=_primary_activity(objects), source="llm")
 
     @staticmethod
-    def _to_object(raw: dict, zone: str) -> DetectedObject:
+    def _ground(raw: dict, zone: str, words: set[str]) -> Optional[DetectedObject]:
         def clean(v):
-            return v.strip() if isinstance(v, str) and v.strip() and v.strip().lower() != "null" else None
+            if not isinstance(v, str):
+                return None
+            v = v.strip().lower().replace("_", " ")
+            return v if v and v not in {"null", "none", "unknown", "n/a"} else None
+
+        typ = clean(raw.get("type"))
+        label = clean(raw.get("label")) or typ
+        if typ not in {"person", "vehicle", "animal", "package"} or not label:
+            return None
+        label = label.split()[-1]
+        label = {"pickup": "truck", "parcel": "package", "individual": "person", "people": "group"}.get(label, label)
+        if label in PLACE_WORDS:
+            return None
+        in_text = label in words or label + "s" in words or label == typ or any(
+            w in words for w, l in {**VEHICLE_WORDS, **PERSON_WORDS, **ANIMAL_WORDS, **PACKAGE_WORDS}.items()
+            if l == label)
+        if not in_text:
+            if typ == "person" and any(w in words for w in PERSON_WORDS):
+                label = "person"           # "woman" invented for "someone" -> generic person
+            else:
+                return None
+        if _LABEL_TO_TYPE.get(label, typ) != typ:
+            return None
 
         color = clean(raw.get("color"))
-        model = clean(raw.get("model"))
-        make = clean(raw.get("make"))
-        if model and model.replace("-", "").lower() in MODELS:   # normalise "F-150" -> "F150"
-            make_n, model, _ = MODELS[model.replace("-", "").lower()]
-            make = make or make_n
+        color = COLOR_NORM.get(color, color) if color else None
+        make, model = clean(raw.get("make")), clean(raw.get("model"))
+        if model and model.replace("-", "").replace(" ", "") in MODELS:
+            make_n, model, _ = MODELS[model.replace("-", "").replace(" ", "")]
+            make = make or make_n.lower()
+        attrs = []
+        for a in raw.get("attributes") or []:
+            for w in (clean(a) or "").split():
+                if w in words and w in CLOTHING and w not in attrs:
+                    attrs.append(w)
+        activity = clean(raw.get("activity"))
         return DetectedObject(
-            type=raw.get("type", "other"),
-            label=(clean(raw.get("label")) or raw.get("type", "object")).lower(),
-            color=COLOR_NORM.get(color.lower(), color.lower()) if color else None,
-            make=MAKES.get(make.lower(), make) if make else None,
-            model=model,
-            zone=zone,
-            activity=(clean(raw.get("activity")) or "").lower() or None,
-            attributes=[a.lower() for a in raw.get("attributes") or [] if isinstance(a, str)],
-        )
+            type=typ, label=label, zone=zone,
+            color=color if color in words and color in COLORS | {"gray"} else None,
+            make=MAKES.get(make) if make and make in words and make in MAKES else None,
+            model=model if model and model.lower().replace(" ", "") in words | {"model3"} else None,
+            activity=activity if activity in ALLOWED_ACTIVITIES else None,
+            attributes=attrs)
+
+    @staticmethod
+    def _merge(proposed: list[DetectedObject], ruled: list[DetectedObject]) -> list[DetectedObject]:
+        out: list[DetectedObject] = []
+        remaining = list(ruled)
+        for p in proposed:
+            # pair with the first rule object of the same type whose attributes don't conflict
+            match = next((r for r in remaining if r.type == p.type and all(
+                getattr(p, f) is None or getattr(r, f) is None or getattr(p, f) == getattr(r, f)
+                for f in ("color", "make", "model"))), None)
+            if match is None:
+                if any(o.type == p.type and o.label == p.label and o.color == p.color for o in out):
+                    continue  # duplicate the LLM listed twice
+                out.append(p)
+                continue
+            remaining.remove(match)
+            for f in ("color", "make", "model"):
+                if getattr(p, f) is None:
+                    setattr(p, f, getattr(match, f))
+            if p.label in {"person", "vehicle", "animal"} and match.label not in {"person", "vehicle", "animal"}:
+                p.label = match.label
+            p.attributes += [a for a in match.attributes if a not in p.attributes]
+            p.activity = p.activity or match.activity
+            out.append(p)
+        return out + remaining  # objects only the rules found
 
 
 def get_parser(use_llm: Optional[bool] = None):

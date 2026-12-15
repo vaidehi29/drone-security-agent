@@ -9,6 +9,7 @@ CLI:
 """
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import re
@@ -75,8 +76,19 @@ class Tools:
         fn: Optional[Callable] = getattr(self, name, None) if name in TOOL_NAMES else None
         if fn is None:
             return {"error": f"unknown tool {name}"}
+        args = {k: v for k, v in (args or {}).items() if v not in (None, "", [], {})}
+        # small models often misname arguments ("object" for "query"); map them back
+        params = list(inspect.signature(fn).parameters)
+        for key in list(args):
+            if key not in params:
+                target = _ARG_ALIASES.get(key)
+                value = args.pop(key)
+                if target in params and target not in args:
+                    args[target] = value
+                elif len(params) and params[0] not in args and isinstance(value, str):
+                    args[params[0]] = value
         try:
-            return fn(**{k: v for k, v in (args or {}).items() if v not in (None, "")})
+            return fn(**args)
         except TypeError as exc:
             return {"error": f"bad arguments for {name}: {exc}"}
 
@@ -117,6 +129,11 @@ TOOL_SPECS = [
                        "alert counts, battery. Use for 'what objects were in the video?'.",
         "parameters": {"type": "object", "properties": {}}}},
 ]
+_ARG_ALIASES = {"object_type": "object", "type": "object", "label": "object", "entity": "query",
+                "name": "query", "text": "query", "q": "query", "description": "query",
+                "location": "zone", "area": "zone", "start": "time_from", "end": "time_to",
+                "from": "time_from", "to": "time_to", "start_time": "time_from", "end_time": "time_to",
+                "level": "severity"}
 TOOL_NAMES = {t["function"]["name"] for t in TOOL_SPECS}
 
 SYSTEM_PROMPT = """You are a security analyst for a property patrolled by a docked drone.
@@ -124,6 +141,7 @@ Answer questions about the patrol ONLY from tool results - never invent frames, 
 Call tools to look things up (several if needed), then answer concisely:
 - cite times (HH:MM) and frame ids like frame_0012 for the evidence you used
 - mention relevant alerts and repeat visits
+- each alert carries a RECOMMENDED action; never claim it was carried out
 - if the tools return nothing relevant, say so plainly."""
 
 
@@ -154,10 +172,45 @@ class SecurityAgent:
             answer, self.last_trace = self.fallback.answer(question)
             return answer
 
+    def _briefing(self) -> str:
+        """Compact patrol facts given up front, so a small model starts from the alerts."""
+        stats = self.index.stats()
+        if not stats["frames"]:
+            return "No patrol has been indexed yet."
+        lines = [f"PATROL FACTS: {stats['frames']} frames, {stats['start'][11:16]} to {stats['end'][11:16]}.",
+                 "Alerts: " + ("; ".join(f"{a['clock']} {a['severity']} {a['message']}" for a in stats["alerts"])
+                               or "none"),
+                 "Tracked entities: " + "; ".join(
+                     f"{e['name']} ({e['label']}, {e['visit_count']} visit(s){', known' if e['known'] else ''})"
+                     for e in stats["entities"])]
+        return "\n".join(lines) + "\nUse tools for details such as exact frames and times of sightings."
+
+    def _prefetch(self, question: str) -> str:
+        """Run the deterministic query parser first and hand its results to the model.
+
+        Small models often pick the wrong tool or drop a filter (e.g. "after 22:00");
+        structured results for the question make the right evidence available anyway.
+        """
+        res = self.index.search(question)
+        if res["kind"] not in {"frames", "alerts", "entity"} or not res["rows"]:
+            return ""
+        if res["kind"] == "frames":
+            rows = [f"{r['clock'][:5]} frame_{r['frame_id']:04d} {r['zone']}: {r['description']}"
+                    for r in res["rows"][:20]]
+        elif res["kind"] == "alerts":
+            rows = [f"{a['clock']} {a['severity']}: {a['message']}" for a in res["rows"]]
+        else:
+            rows = [f"{e['name']}: " + "; ".join(f"visit {v['number']} {v['start'][11:16]}-{v['end'][11:16]} "
+                                                 f"({' -> '.join(v['zones'])})" for v in e["visits"])
+                    for e in res["rows"][:3]]
+        self.last_trace.append({"tool": "prefetch", "args": {"query": question}, "routed": res["explain"]})
+        return (f"\n\n[Index lookup for this question ({res['explain']}), {len(res['rows'])} result(s):\n"
+                + "\n".join(rows) + "\n]")
+
     def _ask_llm(self, question: str, history: list[dict]) -> str:
-        messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT + "\n\n" + self._briefing()}]
         messages += [m for m in history[-6:] if m.get("role") in {"user", "assistant"}]
-        messages.append({"role": "user", "content": question})
+        messages.append({"role": "user", "content": question + self._prefetch(question)})
         for _ in range(self.max_steps):
             msg = llm.chat(messages, tools=TOOL_SPECS)
             calls = msg.get("tool_calls") or []
@@ -266,17 +319,29 @@ def summarize_patrol(index: FrameIndex, use_llm: Optional[bool] = None) -> str:
     if not llm.llm_enabled(use_llm):
         return fallback
     try:
-        payload = {k: stats[k] for k in ("frames", "start", "end", "objects_by_type", "alerts_by_severity",
-                                         "alerts", "min_battery")}
-        payload["entities"] = [f"{e['name']} ({e['visit_count']} visits{', known' if e['known'] else ''})"
-                               for e in stats["entities"]]
+        start = datetime.fromisoformat(stats["start"]).strftime("%H:%M")
+        end = datetime.fromisoformat(stats["end"]).strftime("%H:%M")
+        facts = [f"Patrol from {start} to {end}, {stats['frames']} frames."]
+        facts += [f"{a['clock']} {a['severity']} alert: {a['message']}" for a in stats["alerts"]]
+        tracked = []
+        for e in stats["entities"]:
+            extra = [x for x in ("known" if e["known"] else "",
+                                 f"{e['visit_count']} visits" if e["visit_count"] > 1 else "") if x]
+            tracked.append(e["name"] + (f" ({', '.join(extra)})" if extra else ""))
+        facts.append("Tracked: " + "; ".join(tracked))
         msg = llm.chat([
-            {"role": "system", "content": "Summarise a drone security patrol in ONE sentence (max 40 words) "
-                                          "for a property owner. Mention the most important security events "
-                                          "with times. Use only the data given."},
-            {"role": "user", "content": json.dumps(payload, default=str)}], temperature=0.2)
+            {"role": "system", "content": "Write ONE sentence (max 45 words) summarising this drone security "
+                                          "patrol for the property owner. Lead with the most serious alerts and "
+                                          "their exact times. Use only the facts given; do not combine facts "
+                                          "or change any time."},
+            {"role": "user", "content": "\n".join(facts)}], temperature=0.1)
         text = (msg.get("content") or "").strip().strip('"')
-        return text or fallback
+        allowed = {start, end} | {a["clock"] for a in stats["alerts"]}
+        cited = set(re.findall(r"\b\d{1,2}:\d{2}\b", text))
+        if not text or not cited <= allowed:
+            log.info("LLM summary cited times %s not in the data; using template", cited - allowed)
+            return fallback
+        return text
     except Exception as exc:
         log.warning("LLM summary failed (%s); using template", exc)
         return fallback

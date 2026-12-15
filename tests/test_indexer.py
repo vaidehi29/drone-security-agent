@@ -56,6 +56,9 @@ def test_search_router(day):
     hist = idx.search("history of blue F150")
     assert hist["kind"] == "entity" and hist["rows"][0]["visit_count"] == 2
     assert idx.search("high alerts")["kind"] == "alerts"
+    # "after 22:00" on an overnight patrol continues past midnight
+    late = idx.search("main gate after 22:00")["rows"]
+    assert [r["clock"][:5] for r in late] == ["23:55", "23:57", "23:59", "00:01", "00:04"]
 
 
 def test_agent_fallback_answers(day):
