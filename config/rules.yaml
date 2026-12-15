@@ -1,0 +1,45 @@
+# Alert rules. Each rule fires at most once per entity visit
+# (telemetry rules fire once per episode, and re-arm when the condition clears).
+#
+# Supported `when` keys:
+#   object            entity type or label (person, vehicle, truck, animal, ...)
+#   zone              zone name, or a zone type such as "restricted" / "perimeter"
+#   activity          detected activity (loitering, climbing, entering, ...)
+#   known             true / false (vehicles listed in zones.yaml are known)
+#   after_hours       true / false (relative to business_hours in zones.yaml)
+#   time_between      ["HH:MM", "HH:MM"], wraps past midnight
+#   <field>_gte/_gt/_lte/_lt/_eq  numeric comparison on dwell_min, visits_today
+#   telemetry.<field>_lt (etc.)   numeric comparison on telemetry (battery_pct, altitude_m)
+#
+# `message` is a Python format string. Available fields: name, zone, zone_label,
+# dwell_min, visits_today, activity, battery_pct, altitude_m, time.
+
+- id: night_loitering
+  when: { object: person, zone: main_gate, dwell_min_gte: 5, time_between: ["22:00", "05:00"] }
+  severity: HIGH
+  message: "{name} loitering at {zone_label} ({dwell_min:.0f} min)."
+  action: "Dispatch security and trigger floodlight"
+
+- id: perimeter_climb
+  when: { object: person, zone: perimeter, activity: climbing }
+  severity: HIGH
+  message: "{name} climbing at {zone_label}."
+  action: "Dispatch security and sound siren"
+
+- id: repeat_unknown_vehicle
+  when: { object: vehicle, known: false, visits_today_gte: 2 }
+  severity: MEDIUM
+  message: "Unknown {name} back on property (visit #{visits_today} today)."
+  action: "Flag plate for review"
+
+- id: restricted_zone_entry
+  when: { zone: restricted, after_hours: true }
+  severity: HIGH
+  message: "{name} in restricted zone ({zone_label}) after hours."
+  action: "Notify owner immediately"
+
+- id: low_battery
+  when: { telemetry.battery_pct_lt: 20 }
+  severity: MEDIUM
+  message: "Drone battery at {battery_pct:.0f}% during patrol."
+  action: "Return drone to dock"

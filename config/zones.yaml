@@ -1,0 +1,31 @@
+# Property layout for the docked-drone patrol.
+# Each zone has a centre point (used by the simulator / map) and a type.
+# Zones of type "restricted" match `zone: restricted` in rules.yaml.
+
+property:
+  name: "Riverside Residence"
+  dock: { lat: 18.52040, lon: 73.85670 }
+
+business_hours:          # outside these hours counts as "after hours"
+  start: "07:00"
+  end: "21:00"
+
+tracking:
+  visit_gap_min: 30      # an entity unseen for longer than this starts a new visit
+  telemetry_tolerance_s: 90  # max gap when syncing telemetry to a frame
+
+zones:
+  main_gate:   { type: perimeter,  lat: 18.52062, lon: 73.85651, label: "main gate" }
+  driveway:    { type: public,     lat: 18.52055, lon: 73.85662, label: "driveway" }
+  garage:      { type: public,     lat: 18.52049, lon: 73.85681, label: "garage" }
+  porch:       { type: public,     lat: 18.52043, lon: 73.85664, label: "porch" }
+  front_yard:  { type: public,     lat: 18.52051, lon: 73.85655, label: "front yard" }
+  backyard:    { type: private,    lat: 18.52024, lon: 73.85672, label: "backyard" }
+  fence_north: { type: perimeter,  lat: 18.52071, lon: 73.85675, label: "north fence" }
+  fence_south: { type: perimeter,  lat: 18.52012, lon: 73.85668, label: "south fence" }
+  tool_shed:   { type: restricted, lat: 18.52019, lon: 73.85690, label: "tool shed" }
+
+# Vehicles that belong to the property. Anything else is "unknown".
+known_vehicles:
+  - { color: blue, make: Ford, model: F150 }
+  - { color: gray, make: Toyota, model: Camry }

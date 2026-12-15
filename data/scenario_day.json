@@ -1,0 +1,589 @@
+{
+ "name": "scenario_day",
+ "start_date": "2026-12-14",
+ "property": "Riverside Residence",
+ "frames": [
+  {
+   "frame_id": 1,
+   "timestamp": "06:00:00",
+   "zone": "front_yard",
+   "description": "No activity, area clear. Morning patrol started."
+  },
+  {
+   "frame_id": 2,
+   "timestamp": "06:20:00",
+   "zone": "fence_north",
+   "description": "No motion along the north fence line."
+  },
+  {
+   "frame_id": 3,
+   "timestamp": "06:45:00",
+   "zone": "backyard",
+   "description": "Cat walking across the backyard lawn."
+  },
+  {
+   "frame_id": 4,
+   "timestamp": "07:30:00",
+   "zone": "driveway",
+   "description": "Gray Toyota Camry leaving via the driveway."
+  },
+  {
+   "frame_id": 5,
+   "timestamp": "08:10:00",
+   "zone": "porch",
+   "description": "Courier in brown uniform delivering a package at the porch."
+  },
+  {
+   "frame_id": 6,
+   "timestamp": "08:12:00",
+   "zone": "porch",
+   "description": "Package left at the front door."
+  },
+  {
+   "frame_id": 7,
+   "timestamp": "09:00:00",
+   "zone": "front_yard",
+   "description": "No activity, area clear."
+  },
+  {
+   "frame_id": 8,
+   "timestamp": "10:15:00",
+   "zone": "tool_shed",
+   "description": "Worker in orange vest opening the tool shed door."
+  },
+  {
+   "frame_id": 9,
+   "timestamp": "10:40:00",
+   "zone": "tool_shed",
+   "description": "Worker in orange vest carrying a ladder out of the tool shed."
+  },
+  {
+   "frame_id": 10,
+   "timestamp": "11:10:00",
+   "zone": "main_gate",
+   "description": "White Mercedes Sprinter van entering via main gate."
+  },
+  {
+   "frame_id": 11,
+   "timestamp": "11:14:00",
+   "zone": "driveway",
+   "description": "White Mercedes Sprinter van parked on driveway, man in grey jacket walking to porch."
+  },
+  {
+   "frame_id": 12,
+   "timestamp": "11:25:00",
+   "zone": "main_gate",
+   "description": "White Mercedes Sprinter van leaving via main gate."
+  },
+  {
+   "frame_id": 13,
+   "timestamp": "12:00:00",
+   "zone": "garage",
+   "description": "Blue Ford F150 parked near garage door."
+  },
+  {
+   "frame_id": 14,
+   "timestamp": "12:25:00",
+   "zone": "garage",
+   "description": "Blue Ford F150 leaving the garage toward the main gate."
+  },
+  {
+   "frame_id": 15,
+   "timestamp": "12:27:00",
+   "zone": "main_gate",
+   "description": "Blue Ford F150 leaving via main gate."
+  },
+  {
+   "frame_id": 16,
+   "timestamp": "12:40:00",
+   "zone": "backyard",
+   "description": "Dog running across the backyard."
+  },
+  {
+   "frame_id": 17,
+   "timestamp": "14:32:00",
+   "zone": "main_gate",
+   "description": "Blue Ford F150 entering via main gate."
+  },
+  {
+   "frame_id": 18,
+   "timestamp": "14:35:00",
+   "zone": "garage",
+   "description": "Blue Ford F150 parked at the garage."
+  },
+  {
+   "frame_id": 19,
+   "timestamp": "15:50:00",
+   "zone": "main_gate",
+   "description": "White van entering via main gate."
+  },
+  {
+   "frame_id": 20,
+   "timestamp": "15:53:00",
+   "zone": "driveway",
+   "description": "White Mercedes Sprinter van parked on driveway."
+  },
+  {
+   "frame_id": 21,
+   "timestamp": "16:20:00",
+   "zone": "main_gate",
+   "description": "White Mercedes Sprinter van leaving via main gate."
+  },
+  {
+   "frame_id": 22,
+   "timestamp": "17:30:00",
+   "zone": "front_yard",
+   "description": "Person in red jacket walking a dog along the front yard path."
+  },
+  {
+   "frame_id": 23,
+   "timestamp": "17:36:00",
+   "zone": "main_gate",
+   "description": "Person in red jacket standing at the main gate."
+  },
+  {
+   "frame_id": 24,
+   "timestamp": "17:44:00",
+   "zone": "main_gate",
+   "description": "Person in red jacket still waiting at the main gate."
+  },
+  {
+   "frame_id": 25,
+   "timestamp": "18:45:00",
+   "zone": "driveway",
+   "description": "Gray Toyota Camry entering via the driveway."
+  },
+  {
+   "frame_id": 26,
+   "timestamp": "18:47:00",
+   "zone": "garage",
+   "description": "Gray Toyota Camry parked next to the garage."
+  },
+  {
+   "frame_id": 27,
+   "timestamp": "20:30:00",
+   "zone": "fence_north",
+   "description": "Fox moving along the north fence line."
+  },
+  {
+   "frame_id": 28,
+   "timestamp": "21:10:00",
+   "zone": "backyard",
+   "description": "No activity, area clear."
+  },
+  {
+   "frame_id": 29,
+   "timestamp": "22:30:00",
+   "zone": "front_yard",
+   "description": "No activity, area clear."
+  },
+  {
+   "frame_id": 30,
+   "timestamp": "23:55:00",
+   "zone": "main_gate",
+   "description": "Person in dark hoodie standing at main gate."
+  },
+  {
+   "frame_id": 31,
+   "timestamp": "23:57:00",
+   "zone": "main_gate",
+   "description": "Person in dark hoodie looking through the main gate."
+  },
+  {
+   "frame_id": 32,
+   "timestamp": "23:59:00",
+   "zone": "main_gate",
+   "description": "Person in dark hoodie pacing outside the main gate."
+  },
+  {
+   "frame_id": 33,
+   "timestamp": "00:01:00",
+   "zone": "main_gate",
+   "description": "Person in dark hoodie still loitering at main gate."
+  },
+  {
+   "frame_id": 34,
+   "timestamp": "00:04:00",
+   "zone": "main_gate",
+   "description": "Person in dark hoodie walking away from the main gate."
+  },
+  {
+   "frame_id": 35,
+   "timestamp": "01:30:00",
+   "zone": "tool_shed",
+   "description": "Person in dark hoodie trying the tool shed door."
+  },
+  {
+   "frame_id": 36,
+   "timestamp": "01:33:00",
+   "zone": "tool_shed",
+   "description": "Person in dark hoodie running from the tool shed toward the south fence."
+  },
+  {
+   "frame_id": 37,
+   "timestamp": "01:35:00",
+   "zone": "fence_south",
+   "description": "Person in dark hoodie climbing over the south fence."
+  },
+  {
+   "frame_id": 38,
+   "timestamp": "02:30:00",
+   "zone": "front_yard",
+   "description": "No activity, area clear."
+  },
+  {
+   "frame_id": 39,
+   "timestamp": "03:15:00",
+   "zone": "fence_south",
+   "description": "No motion along the south fence."
+  },
+  {
+   "frame_id": 40,
+   "timestamp": "03:20:00",
+   "zone": "driveway",
+   "description": "No activity, area clear. Drone returning to dock."
+  },
+  {
+   "frame_id": 41,
+   "timestamp": "04:30:00",
+   "zone": "driveway",
+   "description": "No activity, area clear."
+  },
+  {
+   "frame_id": 42,
+   "timestamp": "05:30:00",
+   "zone": "front_yard",
+   "description": "No activity, area clear. Patrol complete."
+  }
+ ],
+ "telemetry": [
+  {
+   "timestamp": "06:00:00",
+   "lat": 18.52051,
+   "lon": 73.85655,
+   "altitude_m": 40,
+   "battery_pct": 100,
+   "location": "front_yard"
+  },
+  {
+   "timestamp": "06:20:00",
+   "lat": 18.52071,
+   "lon": 73.85675,
+   "altitude_m": 40,
+   "battery_pct": 97,
+   "location": "fence_north"
+  },
+  {
+   "timestamp": "06:45:00",
+   "lat": 18.52024,
+   "lon": 73.85672,
+   "altitude_m": 40,
+   "battery_pct": 94,
+   "location": "backyard"
+  },
+  {
+   "timestamp": "07:30:00",
+   "lat": 18.52055,
+   "lon": 73.85662,
+   "altitude_m": 40,
+   "battery_pct": 91,
+   "location": "driveway"
+  },
+  {
+   "timestamp": "08:10:00",
+   "lat": 18.52043,
+   "lon": 73.85664,
+   "altitude_m": 40,
+   "battery_pct": 88,
+   "location": "porch"
+  },
+  {
+   "timestamp": "08:12:00",
+   "lat": 18.52043,
+   "lon": 73.85664,
+   "altitude_m": 40,
+   "battery_pct": 88,
+   "location": "porch"
+  },
+  {
+   "timestamp": "09:00:00",
+   "lat": 18.52051,
+   "lon": 73.85655,
+   "altitude_m": 40,
+   "battery_pct": 85,
+   "location": "front_yard"
+  },
+  {
+   "timestamp": "10:15:00",
+   "lat": 18.52019,
+   "lon": 73.8569,
+   "altitude_m": 40,
+   "battery_pct": 81,
+   "location": "tool_shed"
+  },
+  {
+   "timestamp": "10:40:00",
+   "lat": 18.52019,
+   "lon": 73.8569,
+   "altitude_m": 40,
+   "battery_pct": 79,
+   "location": "tool_shed"
+  },
+  {
+   "timestamp": "11:10:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 76,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "11:14:00",
+   "lat": 18.52055,
+   "lon": 73.85662,
+   "altitude_m": 40,
+   "battery_pct": 75,
+   "location": "driveway"
+  },
+  {
+   "timestamp": "11:25:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 74,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "12:00:00",
+   "lat": 18.52049,
+   "lon": 73.85681,
+   "altitude_m": 40,
+   "battery_pct": 100,
+   "location": "garage"
+  },
+  {
+   "timestamp": "12:25:00",
+   "lat": 18.52049,
+   "lon": 73.85681,
+   "altitude_m": 40,
+   "battery_pct": 97,
+   "location": "garage"
+  },
+  {
+   "timestamp": "12:27:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 97,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "12:40:00",
+   "lat": 18.52024,
+   "lon": 73.85672,
+   "altitude_m": 40,
+   "battery_pct": 96,
+   "location": "backyard"
+  },
+  {
+   "timestamp": "14:32:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 90,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "14:35:00",
+   "lat": 18.52049,
+   "lon": 73.85681,
+   "altitude_m": 40,
+   "battery_pct": 90,
+   "location": "garage"
+  },
+  {
+   "timestamp": "15:50:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 86,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "15:53:00",
+   "lat": 18.52055,
+   "lon": 73.85662,
+   "altitude_m": 40,
+   "battery_pct": 85,
+   "location": "driveway"
+  },
+  {
+   "timestamp": "16:20:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 83,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "17:30:00",
+   "lat": 18.52051,
+   "lon": 73.85655,
+   "altitude_m": 40,
+   "battery_pct": 79,
+   "location": "front_yard"
+  },
+  {
+   "timestamp": "17:36:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 79,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "17:44:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 78,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "18:45:00",
+   "lat": 18.52055,
+   "lon": 73.85662,
+   "altitude_m": 40,
+   "battery_pct": 74,
+   "location": "driveway"
+  },
+  {
+   "timestamp": "18:47:00",
+   "lat": 18.52049,
+   "lon": 73.85681,
+   "altitude_m": 40,
+   "battery_pct": 74,
+   "location": "garage"
+  },
+  {
+   "timestamp": "20:30:00",
+   "lat": 18.52071,
+   "lon": 73.85675,
+   "altitude_m": 40,
+   "battery_pct": 100,
+   "location": "fence_north"
+  },
+  {
+   "timestamp": "22:30:00",
+   "lat": 18.52051,
+   "lon": 73.85655,
+   "altitude_m": 40,
+   "battery_pct": 96,
+   "location": "front_yard"
+  },
+  {
+   "timestamp": "23:55:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 92,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "23:57:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 92,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "23:59:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 91,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "00:01:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 91,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "00:04:00",
+   "lat": 18.52062,
+   "lon": 73.85651,
+   "altitude_m": 40,
+   "battery_pct": 90,
+   "location": "main_gate"
+  },
+  {
+   "timestamp": "01:30:00",
+   "lat": 18.52019,
+   "lon": 73.8569,
+   "altitude_m": 40,
+   "battery_pct": 70,
+   "location": "tool_shed"
+  },
+  {
+   "timestamp": "01:33:00",
+   "lat": 18.52019,
+   "lon": 73.8569,
+   "altitude_m": 40,
+   "battery_pct": 69,
+   "location": "tool_shed"
+  },
+  {
+   "timestamp": "01:35:00",
+   "lat": 18.52012,
+   "lon": 73.85668,
+   "altitude_m": 40,
+   "battery_pct": 69,
+   "location": "fence_south"
+  },
+  {
+   "timestamp": "02:30:00",
+   "lat": 18.52051,
+   "lon": 73.85655,
+   "altitude_m": 40,
+   "battery_pct": 41,
+   "location": "front_yard"
+  },
+  {
+   "timestamp": "03:15:00",
+   "lat": 18.52012,
+   "lon": 73.85668,
+   "altitude_m": 40,
+   "battery_pct": 18,
+   "location": "fence_south"
+  },
+  {
+   "timestamp": "03:20:00",
+   "lat": 18.52055,
+   "lon": 73.85662,
+   "altitude_m": 12,
+   "battery_pct": 16,
+   "location": "driveway"
+  },
+  {
+   "timestamp": "04:30:00",
+   "lat": 18.52055,
+   "lon": 73.85662,
+   "altitude_m": 40,
+   "battery_pct": 100,
+   "location": "driveway"
+  },
+  {
+   "timestamp": "05:30:00",
+   "lat": 18.52051,
+   "lon": 73.85655,
+   "altitude_m": 40,
+   "battery_pct": 98,
+   "location": "front_yard"
+  }
+ ]
+}
