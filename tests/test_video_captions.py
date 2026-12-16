@@ -52,12 +52,43 @@ def test_group_of_people_is_one_object():
     assert _objects("A group of people are walking on a street") == [("group", "moving")]
 
 
+def test_park_is_a_place_not_parked():
+    park = "A group of people are walking around a park. There are also a few birds flying around the park."
+    assert _objects(park) == [("group", "moving"), ("bird", "moving")]
+
+
+def _llm(description, proposals):
+    parser = LLMParser()
+    parser._ask = lambda _d: proposals
+    return sorted(_objects(description, parser))
+
+
+def test_llm_merge_does_not_duplicate_cars():
+    # recorded from qwen2.5:3b on a moondream caption of an airport car park
+    desc = ("There are several cars and trucks in the parking lot, including a yellow car, a green car, "
+            "and a black car. A person is standing in the parking lot.")
+    llm = [{"type": "vehicle", "label": "car", "color": c} for c in ("yellow", "green", "black")] + \
+          [{"type": "person", "label": "person", "activity": "standing"}]
+    labels = [(l, a) for l, a in _llm(desc, llm)]
+    assert labels.count(("car", None)) == 3          # yellow, green, black - no extra generic car
+    assert ("truck", None) in labels and ("person", "standing") in labels
+
+
+def test_llm_people_in_a_group_stay_one_group():
+    desc = "A group of people are sitting on the grass near a fence, with cars and a truck parked nearby."
+    llm = [{"type": "person", "label": "person", "activity": "standing"}] * 4 + \
+          [{"type": "vehicle", "label": "car", "activity": "parked"}] * 3 + \
+          [{"type": "vehicle", "label": "truck", "activity": "parked"}]
+    assert _llm(desc, llm) == [("car", "parked"), ("group", "standing"), ("truck", "parked")]
+
+
 # ------------------------------------------------------------ caption validation
 @pytest.mark.parametrize("reply, problem", [
     ("[0.42, 0.43, 0.99, 0.56]", "bounding box"),
     ("People: 2, 2, 1, " + "1, " * 200, "repetitive"),
     ("", "empty"),
     ("Street.", "too few words"),
+    ("iced pool area, beach, and amusement park with blue and white structures.", "fragment"),
 ])
 def test_bad_captions_are_rejected(reply, problem):
     assert caption_problem(reply) == problem

@@ -64,12 +64,12 @@ ACTIVITIES: list[tuple[re.Pattern, str]] = [(re.compile(p, re.I), a) for p, a in
     (r"\benter\w*|\barriv\w*|\bpull\w* in\b|\bdriv\w* in\b", "entering"),
     (r"\bleav\w*|\bexit\w*|\bdepart\w*|\bdriv\w* (off|away|out)\b|\bleft (via|through|by|the)\b",
      "leaving"),
-    (r"\bpark(ed|s)?\b|\bparking\b(?! (lot|area|space|spot|garage|structure))", "parked"),
+    (r"\bparked\b|\bparking\b(?! (lot|area|space|spot|garage|structure))", "parked"),
     (r"\b(forc|tamper|tri|pry|pri)\w* (\w+ ){0,3}(door|lock|gate|window)", "tampering"),
     (r"\bpeer\w*|\blook\w*|\binspect\w*|\bcheck\w*|\bphotograph\w*", "inspecting"),
     (r"\brun\w*|\bsprint\w*", "running"),
     (r"\bstand\w*|\bwait\w*|\bidl\w*|\bsitting\b", "standing"),
-    (r"\bwalk\w*|\bmov\w*|\bdriv(e|es|ing|en)\b|\bcross\w*|\bapproach\w*|\bwander\w*|\bprowl\w*", "moving"),
+    (r"\bwalk\w*|\bmov\w*|\bdriv(e|es|ing|en)\b|\bfl(y|ies|ying|ew)\b|\bcross\w*|\bapproach\w*|\bwander\w*|\bprowl\w*", "moving"),
     (r"\bleft\b|\bunattended\b|\blying\b", "left"),
 ]]
 
@@ -77,6 +77,7 @@ _TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)?")
 _CLAUSE = re.compile(r"\s*(?:[,;.]|\bwhile\b|\bthen\b|\band\b)\s*", re.I)
 
 
+_GENERIC = {"person", "group", "vehicle", "animal"}   # labels that say only the kind of object
 _ALL_NOUNS = {**VEHICLE_WORDS, **PERSON_WORDS, **ANIMAL_WORDS, **PACKAGE_WORDS}
 
 
@@ -368,28 +369,52 @@ class LLMParser:
 
     @staticmethod
     def _merge(proposed: list[DetectedObject], ruled: list[DetectedObject]) -> list[DetectedObject]:
+        """Pair each LLM object with the rule parser's reading of the same mention.
+
+        Captions from real video ("several cars and trucks ..., including a yellow car")
+        mention the same thing generically and specifically, and the LLM often lists one
+        "person" per person in "a group of people". So pairing needs compatible labels,
+        prefers the closest match, and drops objects that only repeat one already kept.
+        """
+        attrs = ("color", "make", "model")
+
+        def labels_ok(a: DetectedObject, b: DetectedObject) -> bool:
+            return a.label == b.label or a.label in _GENERIC or b.label in _GENERIC
+
+        def attrs_ok(a: DetectedObject, b: DetectedObject) -> bool:
+            return all(getattr(a, f) is None or getattr(b, f) is None or getattr(a, f) == getattr(b, f)
+                       for f in attrs)
+
+        def same_thing(a: DetectedObject, b: DetectedObject) -> bool:
+            return a.type == b.type and labels_ok(a, b) and attrs_ok(a, b)
+
         out: list[DetectedObject] = []
         remaining = list(ruled)
         for p in proposed:
-            # pair with the first rule object of the same type whose attributes don't conflict
-            match = next((r for r in remaining if r.type == p.type and all(
-                getattr(p, f) is None or getattr(r, f) is None or getattr(p, f) == getattr(r, f)
-                for f in ("color", "make", "model"))), None)
+            cands = [r for r in remaining if same_thing(p, r)]
+            # closest reading first: same label, then most attributes in common
+            match = max(cands, key=lambda r: (r.label == p.label,
+                                              sum(getattr(r, f) is not None and getattr(r, f) == getattr(p, f)
+                                                  for f in attrs)), default=None)
             if match is None:
-                if any(o.type == p.type and o.label == p.label and o.color == p.color for o in out):
-                    continue  # duplicate the LLM listed twice
-                out.append(p)
+                if not any(same_thing(p, o) for o in out):
+                    out.append(p)
                 continue
             remaining.remove(match)
-            for f in ("color", "make", "model"):
+            for f in attrs:
                 if getattr(p, f) is None:
                     setattr(p, f, getattr(match, f))
-            if p.label in {"person", "vehicle", "animal"} and match.label not in {"person", "vehicle", "animal"}:
+            if (p.label in _GENERIC and match.label not in _GENERIC) or (p.label, match.label) == ("person", "group"):
                 p.label = match.label
             p.attributes += [a for a in match.attributes if a not in p.attributes]
             p.activity = p.activity or match.activity
             out.append(p)
-        return out + remaining  # objects only the rules found
+        # objects only the rules found; a colourless "cars" next to a kept "yellow car" is the same mention
+        for r in remaining:
+            if r.color is None and any(same_thing(r, o) and o.color for o in out):
+                continue
+            out.append(r)
+        return out
 
 
 def get_parser(use_llm: Optional[bool] = None):

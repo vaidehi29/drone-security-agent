@@ -109,7 +109,8 @@ drone-security-agent/
 │   ├── test_context.py
 │   ├── test_indexer.py
 │   ├── test_llm_grounding.py
-│   └── test_scale.py
+│   ├── test_scale.py
+│   └── test_video_captions.py
 ├── requirements.txt
 ├── .env.example
 └── README.md
@@ -184,6 +185,50 @@ python -m src.vlm_captioner --video data/videos/sample.mp4 --fps 1 --zone drivew
 ```
 
 This samples one frame per second with OpenCV, captions each one with the local VLM (`VLM_MODEL`) and sends the captions through the same pipeline. Captions are cached in `data/cache/`, so each video is only captioned once. The captioned scenario also appears in the dashboard's scenario list.
+
+VLM replies are checked before they are used. A reply that is bounding-box coordinates, a repeated token or too short gets one retry with a simpler prompt. If the retry also fails, the frame is skipped. Bad captions already in the cache are captioned again on the next run.
+
+#### Real-video test results
+
+Four aerial clips were captioned at 1 frame per second with `moondream` and run through the pipeline (`--zone driveway`). Timings are for the first, uncached run on CPU, before the retry prompt was changed.
+
+| Clip | Scene | Frames | Captioning time (CPU, first run) | Output |
+|---|---|---|---|---|
+| `4765988-uhd_3840_2160_24fps.mp4` (18 s) | Daytime, top-down view of a street with pedestrians, a parking lot and a truck | 19 | 6 min 47 s | Group of people, parked cars (one black, one red), a truck, 12 log lines, 0 alerts |
+| `5607777-uhd_3840_2160_30fps.mp4` (14 s) | Dusk, oblique view of a large commercial building and its parking lot | 14 | 3 min 4 s | 1 parked car, 1 log line, 0 alerts |
+| `15226084-hd_1920_1080_24fps.mp4` (25 s, 1080p) | Daytime, oblique view of an airport terminal, control tower, runway and a busy car park | 26 | ~7.5 min | Groups of people, coloured cars and trucks (yellow, black, green, white, red, blue), 24 log lines, 0 alerts |
+| `9100637-uhd_3840_2160_24fps.mp4` (21 s) | Sunny park with people on a lawn and footpath, a splash pool and a full car park | 21 | ~7.5 min | A group of people sitting or walking, parked cars and a truck, 16 log lines, 0 alerts |
+
+Sample output for the street clip:
+
+```text
+[LOG]   12:00:00  Group of people moving around driveway.
+[LOG]   12:00:00  Car parked at driveway.
+[LOG]   12:00:00  Truck moving around driveway.
+[LOG]   12:00:01  Red car spotted at driveway.
+[LOG]   12:00:03  Black car parked at driveway.
+Summary: At 12:00, a group of people and a black car were detected; no alerts triggered.
+```
+
+Running these clips found problems in our code. These are now fixed and covered by `tests/test_video_captions.py`:
+
+| Problem | Before | After |
+|---|---|---|
+| Negated captions ("There are **no** people, vehicles…") were read as detections | Empty parking lot logged "Group of people parked" ×6 | No detections |
+| "parking lot" tagged the nearest object as `parked` | People "parked" | Ignored |
+| Plurals ("cars") and "driving" weren't recognised | Most parked cars missed; trucks only "spotted" | Cars detected; truck `moving` |
+| VLM replied with bounding boxes or a run of repeated "1, 1, 1…" | Used as captions (5 in the first two clips) | Rejected and captioned again |
+| Frames with no stated activity counted as an activity change ("parked → spotted → parked") | 21 log lines for the street clip | 12 (with all fixes applied) |
+| The noun "park" counted as `parked` ("walking around a park") | "Group of people parked", "Bird parked" | People `moving`; birds `moving` ("flying") |
+| Merging LLM and rule detections paired a "car" with a truck, or a "yellow car" with a generic "cars" | Same car logged twice in one frame ("Yellow car spotted" ×2) | One object per mention |
+| The LLM listed one "person" per person in "a group of people" | A group plus a separate person | One group |
+| Retry prompts ending "in one sentence" made `moondream` start mid-word | "iced pool area…", "urns and benches…" | New retry prompt; replies starting mid-word are rejected |
+| LLM summary invented alerts | "At 12:00, high alert for a group of people" (0 alerts raised) | Rejected; the model is told there were no alerts |
+| Dashboard crashed on 29.97 fps timestamps (`12:00:01.010000`) | `ValueError` in the dashboard | Parsed |
+
+The alert count is correct for all four clips: they show public places in daylight or at dusk, and no rule should fire. With these fixes the day scenario still raises the same 5 alerts with LLM perception.
+
+**Known limits of `moondream`.** These come from the model, not the pipeline. It rarely names colours, so vehicles can't be matched to known ones. It reports "birds in the sky" in top-down shots. It describes the full mall parking lot as empty. It switches between calling the same truck "parked" and "driving", and people "sitting" and "walking", which accounts for most of the remaining log lines. On the airport and park clips it adds dogs and packages that aren't there. About one frame in seven (11 of 80) needed the retry prompt. A stronger VLM such as `qwen2.5vl:7b` (the `.env.example` default) should do better but is slower on CPU. The clips themselves are not in the repo (`data/videos/` is git-ignored).
 
 ### Performance (CPU only, 16 GB RAM, `qwen2.5:3b`)
 
@@ -291,8 +336,9 @@ The tests force rule-based mode, so they never need Ollama.
 | `test_query_by_time_and_object` | Index returns the right frames for each query type |
 | `test_scale_10k_frames` | Pipeline handles 10,000 frames within the time budget |
 | `test_llm_grounding.py` | Hallucinations recorded from `qwen2.5:3b` are corrected by grounding |
+| `test_video_captions.py` | Real `moondream` captions: negations, plurals, "park", LLM merge duplicates, bad VLM replies, log noise, invented alerts in the summary |
 
-Plus tests for repeat unknown vehicles, restricted zones, low-battery episodes, the search router and the fallback agent (23 in total).
+Plus tests for repeat unknown vehicles, restricted zones, low-battery episodes, the search router and the fallback agent (46 in total).
 
 ---
 

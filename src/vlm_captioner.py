@@ -66,9 +66,10 @@ def sample_frames(video: Path, fps: float):
         cap.release()
 
 
-# Simpler wording for the retry: small VLMs (moondream) sometimes answer the long prompt
-# with bounding-box coordinates instead of a sentence.
-RETRY_PROMPT = "Describe this image in one sentence."
+# Different wording for the retry: small VLMs (moondream) sometimes answer the long prompt
+# with bounding-box coordinates or a repeated count. Prompts ending "in one sentence" made
+# moondream start mid-word ("iced pool area ..."), so the retry avoids that phrasing.
+RETRY_PROMPT = "Write one sentence describing the people and vehicles in this aerial photo."
 MAX_CAPTION_CHARS = 300
 _BBOX = re.compile(r"^\W*\[?\s*-?\d*\.?\d+(\s*,\s*-?\d*\.?\d+)+\s*\]?\W*$")
 
@@ -85,6 +86,8 @@ def caption_problem(text: str) -> Optional[str]:
         return "repetitive"
     if len(re.findall(r"[A-Za-z]+", t)) < 3:
         return "too few words"
+    if t[0].islower():
+        return "fragment"                    # starts mid-word: "iced pool area with ..."
     return None
 
 
