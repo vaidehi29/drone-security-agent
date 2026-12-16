@@ -2,7 +2,7 @@
 
 An AI agent that monitors a fixed property through a docked drone. It takes in drone **telemetry** and **video frames**, recognises objects and activity, keeps context across the whole patrol, raises **real-time security and safety alerts**, and indexes every frame so you can query it by time, object, zone or plain-language question.
 
-> **Live demo:** [drone-security-agent.streamlit.app](https://drone-security-agent-4yoebwvazuipikvx3p2vgc.streamlit.app/) (runs in demo mode with precomputed results; see the [deployment note](#deployment-note))
+> **Live demo:** https://drone-security-agent-4yoebwvazuipikvx3p2vgc.streamlit.app/ (runs in demo mode with precomputed results; see the [deployment note](#deployment-note))
 
 ---
 
