@@ -9,3 +9,4 @@ data/chroma/
 data/cache/
 data/videos/*
 !data/videos/.gitkeep
+.streamlit/secrets.toml

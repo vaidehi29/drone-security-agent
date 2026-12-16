@@ -21,11 +21,20 @@ from src.ingest import load_scenario
 from src.simulator import Pipeline
 
 st.set_page_config(page_title="Drone Security Analyst", page_icon="🛰️", layout="wide")
+# Purple theme (colours in .streamlit/config.toml). Info and success boxes have fixed
+# blue / green colours that the theme can't change, so tint them purple here.
+# Error and warning boxes keep red / amber: they mark HIGH and MEDIUM alerts.
+st.markdown("""<style>
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {
+    background-color: #E6DBFF; color: #4C1D95; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
+    background-color: #EDE4FF; color: #3B0764; border-left: 4px solid #7C3AED; }
+</style>""", unsafe_allow_html=True)
 
 SETTINGS = get_settings()
 ZONES = zones_config()["zones"]
-SEV_COLOR = {"HIGH": "#d64545", "MEDIUM": "#e0a030", "LOW": "#4a90d9"}
-TYPE_COLOR = {"person": "#d64545", "vehicle": "#4a90d9", "animal": "#3aa76d", "package": "#9b59b6",
+SEV_COLOR = {"HIGH": "#d64545", "MEDIUM": "#e0a030", "LOW": "#a78bfa"}
+TYPE_COLOR = {"person": "#d64545", "vehicle": "#7c3aed", "animal": "#3aa76d", "package": "#14b8a6",
               "clear": "#b0b0b0"}
 
 
@@ -240,14 +249,14 @@ with tabs[4]:
     path = frames.dropna(subset=["lat", "lon"])
     zone_df = pd.DataFrame([{"zone": z.get("label", k), "lat": z["lat"], "lon": z["lon"],
                              "restricted": z.get("type") == "restricted"} for k, z in ZONES.items()])
-    zone_df["color"] = zone_df["restricted"].map(lambda r: [214, 69, 69, 200] if r else [74, 144, 217, 160])
+    zone_df["color"] = zone_df["restricted"].map(lambda r: [214, 69, 69, 200] if r else [124, 58, 237, 160])
     alert_frames = {a["frame_id"] for a in idx.alerts()}
     pts = path.assign(alert=path["frame_id"].isin(alert_frames))
     pts["color"] = pts["alert"].map(lambda a: [230, 60, 60, 230] if a else [40, 40, 40, 140])
     pts["clock"] = pts["ts"].dt.strftime("%H:%M")
     layers = [
         pdk.Layer("PathLayer", data=[{"path": path[["lon", "lat"]].values.tolist()}], get_path="path",
-                  get_color=[120, 120, 120, 120], width_min_pixels=2),
+                  get_color=[124, 58, 237, 110], width_min_pixels=2),
         pdk.Layer("ScatterplotLayer", data=zone_df, get_position=["lon", "lat"], get_fill_color="color",
                   get_radius=6, pickable=True),
         pdk.Layer("TextLayer", data=zone_df, get_position=["lon", "lat"], get_text="zone", get_size=13,

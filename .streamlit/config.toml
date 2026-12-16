@@ -1,0 +1,7 @@
+# Purple dashboard theme (also used by Streamlit Community Cloud).
+[theme]
+base = "light"
+primaryColor = "#7C3AED"              # buttons, sliders, selected tabs, links
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3EEFF"  # sidebar, inputs, code blocks
+textColor = "#2E1065"
