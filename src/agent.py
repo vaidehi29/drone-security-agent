@@ -297,8 +297,9 @@ class FallbackAgent:
 def _template_summary(stats: dict) -> str:
     if not stats["frames"]:
         return "No frames were processed."
-    start = datetime.fromisoformat(stats["start"]).strftime("%H:%M")
-    end = datetime.fromisoformat(stats["end"]).strftime("%H:%M")
+    t0, t1 = datetime.fromisoformat(stats["start"]), datetime.fromisoformat(stats["end"])
+    fmt = "%H:%M:%S" if (t1 - t0).total_seconds() < 600 else "%H:%M"   # short video clips
+    start, end = t0.strftime(fmt), t1.strftime(fmt)
     by_type = stats["objects_by_type"]
     parts = [f"{n} {t}{'s' if n != 1 else ''}" for t, n in sorted(by_type.items(), key=lambda kv: -kv[1])
              if t in {"vehicle", "person", "animal", "package"}]
@@ -311,6 +312,25 @@ def _template_summary(stats: dict) -> str:
     key_txt = f", the most serious being {key['message'][0].lower() + key['message'][1:-1]} at {key['clock']}" if key else ""
     return (f"The {start}–{end} patrol covered {stats['frames']} frames with "
             f"{', '.join(parts) or 'no objects'} tracked, and {alert_txt}{key_txt}.")
+
+
+_NO_ALERTS = re.compile(r"\b(no|zero|without( any)?)\s+(\w+\s+)?(alerts?|alarms?|incidents?)\b", re.I)
+
+
+def _invented_alerts(text: str, stats: dict) -> Optional[str]:
+    """Return why `text` claims alerts the data doesn't have, or None.
+
+    The existing time checks can't catch "At 12:00, high alert for a group of people"
+    when the patrol raised no alerts at all, because 12:00 is still a valid time.
+    """
+    sev = {k.upper() for k, v in stats["alerts_by_severity"].items() if v}
+    body = _NO_ALERTS.sub("", text)           # "no alerts were raised" is a correct statement
+    if not sev and re.search(r"\b(alerts?|alarms?|alerted)\b", body, re.I):
+        return "mentions an alert, none were raised"
+    for word, level in (("high", "HIGH"), ("medium", "MEDIUM"), ("low", "LOW")):
+        if level not in sev and re.search(rf"\b{word}[- ](severity|priority|alert|risk)\b", body, re.I):
+            return f"mentions a {level} alert, none were raised"
+    return None
 
 
 def summarize_patrol(index: FrameIndex, use_llm: Optional[bool] = None) -> str:
@@ -327,6 +347,8 @@ def summarize_patrol(index: FrameIndex, use_llm: Optional[bool] = None) -> str:
             facts.append(f"HIGH alerts ({len(highs)}): " + " | ".join(f"{a['clock']} {a['message']}" for a in highs))
         facts += [f"{a['clock']} {a['severity']} alert: {a['message']}" for a in stats["alerts"]
                   if a["severity"] != "HIGH"]
+        if not stats["alerts"]:
+            facts.append("No alerts were raised: this was routine activity.")
         tracked = []
         for e in stats["entities"]:
             extra = [x for x in ("known" if e["known"] else "",
@@ -343,9 +365,10 @@ def summarize_patrol(index: FrameIndex, use_llm: Optional[bool] = None) -> str:
         allowed = {start, end} | {a["clock"] for a in stats["alerts"]}
         cited = set(re.findall(r"\b\d{1,2}:\d{2}\b", text))
         high = {a["clock"] for a in stats["alerts"] if a["severity"] == "HIGH"}
-        if not text or not cited <= allowed or not high <= cited:
-            log.info("LLM summary rejected (cited %s, allowed %s, HIGH %s); using template",
-                     cited, allowed, high)
+        invented = _invented_alerts(text, stats)
+        if not text or not cited <= allowed or not high <= cited or invented:
+            log.info("LLM summary rejected (cited %s, allowed %s, HIGH %s, invented %s); using template",
+                     cited, allowed, high, invented)
             return fallback
         return text
     except Exception as exc:

@@ -65,9 +65,12 @@ def llm_enabled(override: Optional[bool] = None) -> bool:
 
 
 def chat(messages: list[dict], tools: Optional[list] = None, fmt: Any = None,
-         model: Optional[str] = None, temperature: float = 0.0):
+         model: Optional[str] = None, temperature: float = 0.0, max_tokens: Optional[int] = None):
+    options: dict[str, Any] = {"temperature": temperature}
+    if max_tokens:
+        options["num_predict"] = max_tokens
     kwargs: dict[str, Any] = {"model": model or get_settings().llm_model, "messages": messages,
-                              "options": {"temperature": temperature}}
+                              "options": options}
     if tools:
         kwargs["tools"] = tools
     if fmt is not None:

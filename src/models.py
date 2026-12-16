@@ -56,8 +56,8 @@ class LogEvent(BaseModel):
     message: str
     entity_id: Optional[str] = None
 
-    def line(self) -> str:
-        return f"[LOG]   {self.timestamp:%H:%M}  {self.message}"
+    def line(self, seconds: bool = False) -> str:
+        return f"[LOG]   {self.timestamp:{'%H:%M:%S' if seconds else '%H:%M'}}  {self.message}"
 
 
 class Alert(BaseModel):
@@ -71,9 +71,9 @@ class Alert(BaseModel):
     entity_id: Optional[str] = None
     zone: Optional[str] = None
 
-    def line(self) -> str:
+    def line(self, seconds: bool = False) -> str:
         sev = {"MEDIUM": "MED"}.get(self.severity, self.severity)
-        return f"[ALERT] {self.timestamp:%H:%M}  {sev:<5} {self.message} → {self.action}"
+        return f"[ALERT] {self.timestamp:{'%H:%M:%S' if seconds else '%H:%M'}}  {sev:<5} {self.message} → {self.action}"
 
 
 class ProcessedFrame(BaseModel):

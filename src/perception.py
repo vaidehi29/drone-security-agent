@@ -64,17 +64,62 @@ ACTIVITIES: list[tuple[re.Pattern, str]] = [(re.compile(p, re.I), a) for p, a in
     (r"\benter\w*|\barriv\w*|\bpull\w* in\b|\bdriv\w* in\b", "entering"),
     (r"\bleav\w*|\bexit\w*|\bdepart\w*|\bdriv\w* (off|away|out)\b|\bleft (via|through|by|the)\b",
      "leaving"),
-    (r"\bpark\w*", "parked"),
+    (r"\bpark(ed|s)?\b|\bparking\b(?! (lot|area|space|spot|garage|structure))", "parked"),
     (r"\b(forc|tamper|tri|pry|pri)\w* (\w+ ){0,3}(door|lock|gate|window)", "tampering"),
     (r"\bpeer\w*|\blook\w*|\binspect\w*|\bcheck\w*|\bphotograph\w*", "inspecting"),
     (r"\brun\w*|\bsprint\w*", "running"),
     (r"\bstand\w*|\bwait\w*|\bidl\w*|\bsitting\b", "standing"),
-    (r"\bwalk\w*|\bmov\w*|\bcross\w*|\bapproach\w*|\bwander\w*|\bprowl\w*", "moving"),
+    (r"\bwalk\w*|\bmov\w*|\bdriv(e|es|ing|en)\b|\bcross\w*|\bapproach\w*|\bwander\w*|\bprowl\w*", "moving"),
     (r"\bleft\b|\bunattended\b|\blying\b", "left"),
 ]]
 
 _TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)?")
 _CLAUSE = re.compile(r"\s*(?:[,;.]|\bwhile\b|\bthen\b|\band\b)\s*", re.I)
+
+
+_ALL_NOUNS = {**VEHICLE_WORDS, **PERSON_WORDS, **ANIMAL_WORDS, **PACKAGE_WORDS}
+
+
+def singular(tok: str) -> str:
+    """'cars' -> 'car', 'boxes' -> 'box'; leaves vocabulary words ('bus', 'people') alone."""
+    if tok in _ALL_NOUNS or tok in MODELS:
+        return tok
+    for suffix in ("es", "s"):
+        if tok.endswith(suffix) and tok[: -len(suffix)] in _ALL_NOUNS:
+            return tok[: -len(suffix)]
+    return tok
+
+
+_NEG_CUE = re.compile(r"\b(?:no|without|neither|nor|zero|not any)\b", re.I)
+_NEG_STEP = re.compile(r"\s*(,|[a-z]+)", re.I)
+_NEG_JOINERS = {",", "or", "and", "nor", "any", "other", "visible"}
+
+
+def strip_negated(text: str) -> str:
+    """Remove objects that the text says are absent.
+
+    VLMs often answer 'There are no people, vehicles, animals or packages visible'.
+    A vocabulary parser would otherwise read that as people and vehicles being present.
+    After a negation cue we drop the run of object nouns (and the commas / 'or' / 'and'
+    joining them); the first word that isn't part of that list ends the negated span.
+    """
+    out, pos = [], 0
+    for m in _NEG_CUE.finditer(text):
+        if m.start() < pos:
+            continue
+        out.append(text[pos:m.end()])
+        i = cut = m.end()
+        while (w := _NEG_STEP.match(text, i)):
+            word = w.group(1).lower()
+            if word in _NEG_JOINERS:
+                i = w.end()
+            elif singular(word) in _ALL_NOUNS:
+                i = cut = w.end()
+            else:
+                break
+        pos = cut
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def detect_activity(text: str) -> Optional[str]:
@@ -89,7 +134,7 @@ class RuleParser:
 
     def parse(self, frame: Frame) -> Detection:
         objects: list[DetectedObject] = []
-        for clause in (c for c in _CLAUSE.split(frame.description) if c and c.strip()):
+        for clause in (c for c in _CLAUSE.split(strip_negated(frame.description)) if c and c.strip()):
             activity = detect_activity(clause)
             found = self._parse_clause(clause, frame.zone)
             if not found:
@@ -108,7 +153,7 @@ class RuleParser:
 
     @staticmethod
     def _parse_clause(clause: str, zone: str) -> list[DetectedObject]:
-        toks = [m.group(0) for m in _TOKEN.finditer(clause.lower())]
+        toks = [singular(m.group(0)) for m in _TOKEN.finditer(clause.lower())]
         mentions: list[tuple[int, DetectedObject]] = []
 
         def add(idx: int, obj: DetectedObject) -> None:
@@ -121,6 +166,10 @@ class RuleParser:
                 prev.make = prev.make or obj.make
                 prev.model = prev.model or obj.model
                 mentions[-1] = (idx, prev)
+                return
+            # "a group of people": one group, not two
+            if mentions and obj.label == "group" and mentions[-1][1].label == "group" \
+                    and idx - mentions[-1][0] <= 2:
                 return
             mentions.append((idx, obj))
 
@@ -259,8 +308,9 @@ class LLMParser:
         except Exception as exc:  # bad JSON, connection errors, ...
             log.warning("LLM parse failed for frame %s (%s); using rules", frame.frame_id, exc)
             return rule_det
-        words = set(_TOKEN.findall(frame.description.lower().replace("f-150", "f150")))
-        words |= {COLOR_NORM.get(w, w) for w in words}
+        # ground against the text with negated objects removed: "no people" grounds nothing
+        words = set(_TOKEN.findall(strip_negated(frame.description).lower().replace("f-150", "f150")))
+        words |= {COLOR_NORM.get(w, w) for w in words} | {singular(w) for w in words}
         proposed = [o for o in (self._ground(r, frame.zone, words) for r in raw) if o is not None]
         objects = self._merge(proposed, rule_det.objects)
         return Detection(frame_id=frame.frame_id, objects=objects,
@@ -282,9 +332,12 @@ class LLMParser:
         label = {"pickup": "truck", "parcel": "package", "individual": "person", "people": "group"}.get(label, label)
         if label in PLACE_WORDS:
             return None
-        in_text = label in words or label + "s" in words or label == typ or any(
-            w in words for w, l in {**VEHICLE_WORDS, **PERSON_WORDS, **ANIMAL_WORDS, **PACKAGE_WORDS}.items()
-            if l == label)
+        type_words = {"vehicle": VEHICLE_WORDS, "person": PERSON_WORDS,
+                      "animal": ANIMAL_WORDS, "package": PACKAGE_WORDS}[typ]
+        # a generic label ("vehicle") still needs some word of that type in the text
+        in_text = label in words or label + "s" in words or any(
+            w in words for w, l in _ALL_NOUNS.items() if l == label) or (
+            label == typ and any(w in words for w in type_words))
         if not in_text:
             if typ == "person" and any(w in words for w in PERSON_WORDS):
                 label = "person"           # "woman" invented for "someone" -> generic person

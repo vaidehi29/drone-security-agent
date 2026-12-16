@@ -185,8 +185,11 @@ class ContextTracker:
                 if visit.zones[-1] != obj.zone:
                     visit.zones.append(obj.zone)
 
-            activity_changed = obj.activity != ent.last_activity
-            ent.last_activity = obj.activity
+            # A frame that doesn't say what the entity is doing (activity None) is not a change:
+            # noisy captions would otherwise flip "parked" -> "spotted" -> "parked" every frame.
+            activity_changed = obj.activity is not None and obj.activity != ent.last_activity
+            if obj.activity is not None:
+                ent.last_activity = obj.activity
             ent.last_seen = ts
             ent.frame_ids.append(detection.frame_id)
             obj.entity_id = ent.entity_id

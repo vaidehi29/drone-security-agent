@@ -207,13 +207,13 @@ with tabs[2]:
             st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 frames = pd.DataFrame(idx.all_frames())
-frames["ts"] = pd.to_datetime(frames["ts"])
+frames["ts"] = pd.to_datetime(frames["ts"], format="ISO8601")
 
 with tabs[3]:
     objs = pd.DataFrame([{"ts": r["ts"], "zone": r["zone"], "description": r["description"],
                           "type": (r["objects"][0]["type"] if r["objects"] else "clear")}
                          for r in idx.query_frames()])
-    objs["ts"] = pd.to_datetime(objs["ts"])
+    objs["ts"] = pd.to_datetime(objs["ts"], format="ISO8601")
     al = pd.DataFrame(idx.alerts())
     base = alt.Chart(objs).mark_circle(size=110, opacity=0.85).encode(
         x=alt.X("ts:T", title="time"), y=alt.Y("zone:N", title=None),
@@ -221,7 +221,7 @@ with tabs[3]:
         tooltip=[alt.Tooltip("ts:T", format="%H:%M"), "zone", "description"])
     layers = [base]
     if not al.empty:
-        al["ts"] = pd.to_datetime(al["ts"])
+        al["ts"] = pd.to_datetime(al["ts"], format="ISO8601")
         layers.append(alt.Chart(al).mark_rule(strokeDash=[4, 3]).encode(
             x="ts:T", color=alt.Color("severity:N", scale=alt.Scale(domain=list(SEV_COLOR),
                                                                     range=list(SEV_COLOR.values()))),

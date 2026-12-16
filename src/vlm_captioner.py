@@ -13,7 +13,9 @@ import argparse
 import hashlib
 import json
 import logging
+import re
 import sys
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
@@ -64,10 +66,49 @@ def sample_frames(video: Path, fps: float):
         cap.release()
 
 
-def caption(image: bytes, model: Optional[str] = None) -> str:
-    msg = llm.chat([{"role": "user", "content": PROMPT, "images": [image]}],
-                   model=model or get_settings().vlm_model, temperature=0.1)
-    return (msg.get("content") or "").strip().replace("\n", " ")
+# Simpler wording for the retry: small VLMs (moondream) sometimes answer the long prompt
+# with bounding-box coordinates instead of a sentence.
+RETRY_PROMPT = "Describe this image in one sentence."
+MAX_CAPTION_CHARS = 300
+_BBOX = re.compile(r"^\W*\[?\s*-?\d*\.?\d+(\s*,\s*-?\d*\.?\d+)+\s*\]?\W*$")
+
+
+def caption_problem(text: str) -> Optional[str]:
+    """Why a VLM reply can't be used as a caption, or None if it is fine."""
+    t = (text or "").strip()
+    if not t:
+        return "empty"
+    if _BBOX.match(t):
+        return "bounding box"
+    toks = re.findall(r"\w+", t.lower())
+    if len(toks) >= 15 and Counter(toks).most_common(1)[0][1] / len(toks) > 0.4:
+        return "repetitive"
+    if len(re.findall(r"[A-Za-z]+", t)) < 3:
+        return "too few words"
+    return None
+
+
+def clean_caption(text: str) -> str:
+    """Collapse whitespace and cut long replies at a sentence boundary."""
+    t = " ".join((text or "").split())
+    if len(t) <= MAX_CAPTION_CHARS:
+        return t
+    cut = t.rfind(". ", 0, MAX_CAPTION_CHARS)
+    return t[: cut + 1] if cut > 40 else t[:MAX_CAPTION_CHARS].rsplit(" ", 1)[0] + "."
+
+
+def caption(image: bytes, model: Optional[str] = None) -> Optional[str]:
+    """Caption one frame; retry once with a simpler prompt. None if both replies are unusable."""
+    model = model or get_settings().vlm_model
+    for prompt, temp in ((PROMPT, 0.1), (RETRY_PROMPT, 0.4)):
+        msg = llm.chat([{"role": "user", "content": prompt, "images": [image]}],
+                       model=model, temperature=temp, max_tokens=120)
+        text = (msg.get("content") or "").strip()
+        problem = caption_problem(text)
+        if problem is None:
+            return clean_caption(text)
+        log.warning("unusable caption (%s): %.60r", problem, text)
+    return None
 
 
 def caption_video(video: str | Path, fps: float = 1.0, zone: str = "driveway",
@@ -80,26 +121,40 @@ def caption_video(video: str | Path, fps: float = 1.0, zone: str = "driveway",
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_file = cache_dir / f"{video.stem}_{_file_hash(video)}_{fps}_{model.replace(':', '-')}.json"
 
+    captions: list[dict] = []
     if cache_file.exists():
         captions = json.loads(cache_file.read_text(encoding="utf-8"))
         log.info("using cached captions %s", cache_file)
-    else:
+    # (Re)caption frames that are missing or whose cached caption fails validation,
+    # e.g. caches written before captions were validated.
+    bad = {c["offset_s"] for c in captions if c.get("caption") is not None and caption_problem(c["caption"])}
+    if not captions or bad:
         if not llm.available(model):
             raise RuntimeError(f"VLM '{model}' is not available in Ollama - run `ollama pull {model}`")
+        old = {c["offset_s"]: c for c in captions}
         captions = []
-        for n, (offset, jpg) in enumerate(sample_frames(video, fps), start=1):
+        for offset, jpg in sample_frames(video, fps):
+            offset = round(offset, 2)
+            if offset in old and offset not in bad:
+                captions.append(old[offset])
+                continue
             text = caption(jpg, model)
-            captions.append({"offset_s": round(offset, 2), "caption": text})
-            print(f"  [{offset:7.1f}s] {text}", flush=True)
+            captions.append({"offset_s": offset, "caption": text})
+            print(f"  [{offset:7.1f}s] {text if text is not None else '(no usable caption - frame skipped)'}",
+                  flush=True)
         cache_file.write_text(json.dumps(captions, indent=1), encoding="utf-8")
+
+    usable = [c for c in captions if c.get("caption")]
+    if len(usable) < len(captions):
+        log.warning("skipping %d frame(s) with no usable caption", len(captions) - len(usable))
 
     day = start_date or datetime.now().date().isoformat()
     t0 = datetime.fromisoformat(f"{day}T{start}")
     z = zones_config()["zones"].get(zone, {"lat": 0.0, "lon": 0.0})
     frames, telemetry = [], []
-    for i, c in enumerate(captions, start=1):
+    for i, c in enumerate(usable, start=1):
         ts = (t0 + timedelta(seconds=c["offset_s"])).isoformat()
-        frames.append({"frame_id": i, "timestamp": ts, "zone": zone, "description": c["caption"]})
+        frames.append({"frame_id": i, "timestamp": ts, "zone": zone, "description": clean_caption(c["caption"])})
         telemetry.append({"timestamp": ts, "lat": z["lat"], "lon": z["lon"], "altitude_m": 35,
                           "battery_pct": 90, "location": zone})
     scenario = {"name": f"video_{video.stem}", "start_date": day, "frames": frames, "telemetry": telemetry}
@@ -131,7 +186,7 @@ def main(argv: Optional[list[str]] = None) -> None:
 
     pipe = Pipeline(db_path=args.db)
     res = pipe.run(parse_scenario(scenario),
-                   on_frame=lambda pf: [print(x.line()) for x in (*pf.logs, *pf.alerts)])
+                   on_frame=lambda pf: [print(x.line(seconds=True)) for x in (*pf.logs, *pf.alerts)])
     print(f"\n# {res.frames} frames, {len(res.alerts)} alerts. Summary: {res.summary}")
 
 
